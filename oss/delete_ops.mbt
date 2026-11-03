@@ -25,7 +25,7 @@ pub async fn Client::delete_objects(
     }
   }
   let document = delete_objects_document(keys, quiet)
-  let body = @utf8.encode(document.view())
+  let body = @utf8.encode(document.clamped_view())
   let content_md5 = content_md5_of(body)
   let response = request(
     self,

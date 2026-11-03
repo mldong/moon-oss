@@ -13,7 +13,7 @@ fn run_tag() -> String {
 
 ///|
 fn bytes_of(text : String) -> Bytes {
-  @utf8.encode(text.view())
+  @utf8.encode(text.clamped_view())
 }
 
 ///|
@@ -107,7 +107,7 @@ async fn open_url(
   url : String,
   verb~ : String = "GET",
   headers~ : Array[(String, String)] = [],
-  payload~ : Bytes = @utf8.encode("".view()),
+  payload~ : Bytes = @utf8.encode("".clamped_view()),
 ) -> (Int32, String) {
   let transport : &@transport.Transport = @transport.AsyncHttpTransport::new()
   let wire : Array[@transport.Header] = []

@@ -32,7 +32,7 @@ test "object headers omit empty optional values" {
 ///|
 test "content md5 matches a fixed vector" {
   assert_eq(
-    content_md5_of(@utf8.encode("abc".view())),
+    content_md5_of(@utf8.encode("abc".clamped_view())),
     "kAFQmDzST7DWlj99KOF/cg==",
   )
 }

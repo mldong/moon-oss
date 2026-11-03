@@ -68,7 +68,7 @@ test "post form puts the file last and keeps field values" {
   let body = post_form_body(
     "B",
     [("key", "k"), ("policy", "p")],
-    @utf8.encode("abc".view()),
+    @utf8.encode("abc".clamped_view()),
     "text/plain",
     "f.txt",
   )

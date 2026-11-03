@@ -72,7 +72,7 @@ fn is_unsigned_header(name : String) -> Bool {
 /// 而不是 `+`。`keep_slash` 为真时 `/` 原样保留——对象键的分段就是这个意思。
 pub fn uri_encode(text : String, keep_slash~ : Bool = false) -> String {
   if !keep_slash {
-    return @percent.encode(text.view())
+    return @percent.encode(text.clamped_view())
   }
   let mut out = ""
   let mut first = true
@@ -291,12 +291,21 @@ pub fn signing_key(
   region : String,
 ) -> Bytes {
   let key0 = @digest.hmac_sha256_of_bytes(
-    @utf8.encode(("aliyun_v4" + secret_key).view()),
-    @utf8.encode(date.view()),
+    @utf8.encode(("aliyun_v4" + secret_key).clamped_view()),
+    @utf8.encode(date.clamped_view()),
   )
-  let key1 = @digest.hmac_sha256_of_bytes(key0, @utf8.encode(region.view()))
-  let key2 = @digest.hmac_sha256_of_bytes(key1, @utf8.encode("oss".view()))
-  @digest.hmac_sha256_of_bytes(key2, @utf8.encode("aliyun_v4_request".view()))
+  let key1 = @digest.hmac_sha256_of_bytes(
+    key0,
+    @utf8.encode(region.clamped_view()),
+  )
+  let key2 = @digest.hmac_sha256_of_bytes(
+    key1,
+    @utf8.encode("oss".clamped_view()),
+  )
+  @digest.hmac_sha256_of_bytes(
+    key2,
+    @utf8.encode("aliyun_v4_request".clamped_view()),
+  )
 }
 
 ///|
@@ -326,7 +335,7 @@ pub fn signature_of(
 ) -> String {
   @digest.hmac_sha256_hex_of_bytes(
     signing_key(secret_key, date, region),
-    @utf8.encode(string_to_sign.view()),
+    @utf8.encode(string_to_sign.clamped_view()),
   )
 }
 

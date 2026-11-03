@@ -60,8 +60,8 @@ pub fn Credentials::post_policy_signature(
 ) -> String {
   @base64.encode(
     @digest.hmac_sha1_of_bytes(
-      @utf8.encode(self.secret_key.view()),
-      @utf8.encode(policy_base64.view()),
+      @utf8.encode(self.secret_key.clamped_view()),
+      @utf8.encode(policy_base64.clamped_view()),
     ).exact_view(),
   )
 }
@@ -78,7 +78,7 @@ pub fn Credentials::post_policy_signature_v4(
 ) -> String {
   @digest.hmac_sha256_hex_of_bytes(
     signing_key(self.secret_key, date, region),
-    @utf8.encode(policy_base64.view()),
+    @utf8.encode(policy_base64.clamped_view()),
   )
 }
 

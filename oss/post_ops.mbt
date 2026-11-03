@@ -70,7 +70,9 @@ pub async fn Client::post_object(
     timestamp~,
     credential~,
   )
-  let policy = @base64.encode(@utf8.encode(policy_json.view()).exact_view())
+  let policy = @base64.encode(
+    @utf8.encode(policy_json.clamped_view()).exact_view(),
+  )
   let fields : Array[(String, String)] = [("key", key), ("policy", policy)]
   if signature_version == "v4" {
     let signature = self.config
@@ -304,7 +306,7 @@ fn post_form_body(
       "\"\r\n\r\n" +
       pair.1 +
       "\r\n"
-    parts.append(@utf8.encode(head.view()).to_array())
+    parts.append(@utf8.encode(head.clamped_view()).to_array())
   }
   let file_type = if content_type.is_empty() {
     "application/octet-stream"
@@ -318,7 +320,7 @@ fn post_form_body(
     "\"\r\nContent-Type: " +
     file_type +
     "\r\n\r\n"
-  parts.append(@utf8.encode(file_head.view()).to_array())
+  parts.append(@utf8.encode(file_head.clamped_view()).to_array())
   parts.append(data.to_array())
   parts.append(@utf8.encode("\r\n--" + boundary + "--\r\n").to_array())
   Bytes::from_array(parts)

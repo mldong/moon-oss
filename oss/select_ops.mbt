@@ -26,7 +26,7 @@ pub async fn Client::select_object_csv(
     key~,
     query=[("x-oss-process", "csv/select")],
     extra_headers=[("content-type", "application/xml")],
-    body=@transport.RequestBody::Bytes(@utf8.encode(document.view())),
+    body=@transport.RequestBody::Bytes(@utf8.encode(document.clamped_view())),
   )
   let raw = read_all(response.body)
   response.body.close()
@@ -39,12 +39,14 @@ fn select_csv_document(
   record_delimiter~ : String,
   field_delimiter~ : String,
 ) -> String {
-  let encoded = @base64.encode(@utf8.encode(expression.view()).exact_view())
+  let encoded = @base64.encode(
+    @utf8.encode(expression.clamped_view()).exact_view(),
+  )
   let record_b64 = @base64.encode(
-    @utf8.encode(record_delimiter.view()).exact_view(),
+    @utf8.encode(record_delimiter.clamped_view()).exact_view(),
   )
   let field_b64 = @base64.encode(
-    @utf8.encode(field_delimiter.view()).exact_view(),
+    @utf8.encode(field_delimiter.clamped_view()).exact_view(),
   )
   "<SelectRequest><Expression>" +
   encoded +

@@ -25,7 +25,7 @@ pub async fn Client::put_bucket_cname(
     bucket,
     query=[("cname", ""), ("comp", "add")],
     extra_headers=[("content-type", "application/xml")],
-    body=@transport.RequestBody::Bytes(@utf8.encode(document.view())),
+    body=@transport.RequestBody::Bytes(@utf8.encode(document.clamped_view())),
   )
   discard_body(response)
 }
@@ -56,7 +56,7 @@ pub async fn Client::delete_bucket_cname(
     bucket,
     query=[("cname", ""), ("comp", "delete")],
     extra_headers=[("content-type", "application/xml")],
-    body=@transport.RequestBody::Bytes(@utf8.encode(document.view())),
+    body=@transport.RequestBody::Bytes(@utf8.encode(document.clamped_view())),
   )
   discard_body(response)
 }
