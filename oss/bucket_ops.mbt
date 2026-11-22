@@ -164,7 +164,7 @@ fn add_param(
 /// `0` 是"读不出"的哨兵而不是"大小是 0"：调用侧要真读数就看 `body`，
 /// 这里不静默造一个像真值的默认值。
 fn parse_int64(text : String) -> Int64 {
-  @string.parse_int64(text.clamped_view(), base=10) catch {
+  @string.parse_int64(text.clamped_view(), radix=10) catch {
     _ => 0L
   }
 }

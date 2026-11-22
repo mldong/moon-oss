@@ -69,7 +69,7 @@ test "两行容器各取各的字段，不按整文顺序配对" {
   for section in @oss.xml_sections(doc, "Contents") {
     keys.push(@oss.xml_first(section, "Key").unwrap_or("<none>"))
     let size_text = @oss.xml_first(section, "Size").unwrap_or("0")
-    sizes.push(@string.parse_int(size_text.clamped_view(), base=10))
+    sizes.push(@string.parse_int(size_text.clamped_view(), radix=10))
   }
   assert_eq(keys, ["one", "two"])
   assert_eq(sizes, [1, 2])
