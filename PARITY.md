@@ -44,7 +44,7 @@
 |---|---|---|---|---|---|
 | OSS-OBJ-009 | 追加写（AppendObject） | `append_object` | P1 | 真桶已验证 | `oss/append_ops_wbtest.mbt`、`oss/live_extra_test.mbt`（2026-10-22） |
 | OSS-OBJ-010 | 软链接（Put/GetSymlink） | `put_symlink` `get_symlink` | P1 | 真桶已验证 | `oss/symlink_ops_wbtest.mbt`、`oss/live_extra_test.mbt`（2026-10-22 建链读目标、经链接取回正文） |
-| OSS-OBJ-011 | 对象内查询（SelectObject） | `select_object_csv` `select_object_csv_records` `select_records` | P1 | 部分真桶 | 真桶事件流已解出 Records（按片拼接，CRC 跳过）；JSON 输入与 CRC 校验未做 |
+| OSS-OBJ-011 | 对象内查询（SelectObject） | `select_object_csv` `select_object_csv_records` `select_object_json` `select_object_json_records` `select_records` `select_decode` `select_verify_crc` | P1 | 已实现 | 2026-12-01 真桶绿：CSV 与 JSON（LINES）真解出 Records、`enable_payload_crc` 逐帧校验通过。解码器按官方帧协议（Version/Frame-Type/Payload-Length/Header-Checksum/Payload/Payload-Checksum，Data=8388609、Continuous=8388612、End=8388613）；`OutputRawData=false` 显式钉帧模式——真桶实测不指定时服务端直接回裸数据（旧版"已解出 Records"实为裸数据误读，本轮拆穿并修）；`Options`（跳行容忍度）可选下发；压缩官方枚举仅 None|GZIP（BZIP2 不在 SelectObject 枚举里） |
 | OSS-BKT-006 | 桶标签（Get/Put/DeleteBucketTagging） | `get_bucket_tagging` `put_bucket_tagging` `delete_bucket_tagging` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
 | OSS-BKT-007 | 桶日志（Get/Put/DeleteBucketLogging） | `get_bucket_logging` `put_bucket_logging` `delete_bucket_logging` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
 | OSS-BKT-008 | 生命周期（Get/Put/DeleteBucketLifecycle） | `get_bucket_lifecycle` `put_bucket_lifecycle` `delete_bucket_lifecycle` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（1 条规则）；写只落离线件 |

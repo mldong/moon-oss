@@ -15,7 +15,11 @@ pub fn crc64_xz(Bytes) -> UInt64
 
 pub fn resume_state_text(String, Int32, Array[(Int32, String)]) -> String
 
+pub fn select_decode(Bytes) -> SelectDecoded
+
 pub fn select_records(Bytes) -> Bytes
+
+pub fn select_verify_crc(Bytes) -> Unit raise @error.OssError
 
 pub fn symlink_headers(String, forbid_overwrite? : Bool, storage_class? : String, acl? : String) -> Array[(String, String)]
 
@@ -153,8 +157,10 @@ pub async fn Client::put_object_acl(Self, String, String, String) -> Unit raise 
 pub async fn Client::put_object_tagging(Self, String, String, Array[ObjectTag]) -> Unit raise @error.OssError
 pub async fn Client::put_symlink(Self, String, String, String, forbid_overwrite? : Bool, storage_class? : String, acl? : String) -> Unit raise @error.OssError
 pub async fn Client::restore_object(Self, String, String, days? : Int32, tier? : String) -> Unit raise @error.OssError
-pub async fn Client::select_object_csv(Self, String, String, String, record_delimiter? : String, field_delimiter? : String) -> Bytes raise @error.OssError
-pub async fn Client::select_object_csv_records(Self, String, String, String, record_delimiter? : String, field_delimiter? : String) -> Bytes raise @error.OssError
+pub async fn Client::select_object_csv(Self, String, String, String, record_delimiter? : String, field_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
+pub async fn Client::select_object_csv_records(Self, String, String, String, record_delimiter? : String, field_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
+pub async fn Client::select_object_json(Self, String, String, String, json_type? : String, output? : String, output_record_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
+pub async fn Client::select_object_json_records(Self, String, String, String, json_type? : String, output? : String, output_record_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
 pub async fn Client::stat_object(Self, String, String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String) -> ObjectStat raise @error.OssError
 pub async fn Client::upload_part(Self, String, String, String, Int32, Bytes, content_md5? : String, compute_md5? : Bool) -> String raise @error.OssError
 pub async fn Client::upload_part_copy(Self, String, String, String, String, String, Int32, copy_source_range? : String, copy_source_if_match? : String, copy_source_if_none_match? : String, copy_source_if_modified_since? : String, copy_source_if_unmodified_since? : String) -> UploadPartCopyResult raise @error.OssError
@@ -349,6 +355,14 @@ pub(all) struct RetryPolicy {
   base_delay_ms : Int64
   max_delay_ms : Int64
   jitter : Bool
+}
+
+pub(all) struct SelectDecoded {
+  payload : Bytes
+  progress_offset : Int64
+  scanned_bytes : Int64
+  end_status : Int32
+  end_message : String
 }
 
 pub(all) struct SymlinkInfo {

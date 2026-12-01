@@ -3,6 +3,7 @@ import {
   "mldong/moon-oss/config",
   "mldong/moon-oss/error",
   "mldong/moon-hutool/digest",
+  "mldong/moon-hutool/hash",
   "mldong/moon-hutool/http" @transport,
   "mldong/moon-hutool/sched",
   "mldong/moon-hutool/text",

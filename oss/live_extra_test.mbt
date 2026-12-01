@@ -728,7 +728,7 @@ async test "真桶·翻页器：按前缀把所有对象翻完" {
 }
 
 ///|
-async test "真桶·对象内查询 CSV：原始事件流非空" {
+async test "真桶·对象内查询 CSV：事件流真解出 Records，CRC 开着也走通" {
   match extra_env() {
     None => extra_skip()
     Some(env) => {
@@ -751,10 +751,80 @@ async test "真桶·对象内查询 CSV：原始事件流非空" {
         err => fail("select: " + err.text())
       }
       println("select bytes=" + stream.length().to_string())
-      extra_cleanup(client, bucket, [key])
       if stream.length() == 0 {
         fail("select returned an empty event stream")
       }
+      let decoded = @oss.select_decode(stream)
+      let rows = @utf8.decode_lossy(decoded.payload)
+      println(
+        "select rows=" + rows + " end_status=" + decoded.end_status.to_string(),
+      )
+      if rows.find("alice,30") is None {
+        fail("select_records must decode the alice row out of the real stream")
+      }
+      let crc_stream = client.select_object_csv(
+        bucket,
+        key,
+        "SELECT * FROM OSSOBJECT",
+        enable_payload_crc=true,
+      ) catch {
+        err => fail("select with crc: " + err.text())
+      }
+      let crc_rows = @oss.select_records(crc_stream)
+      if @utf8.decode_lossy(crc_rows).find("bob,25") is None {
+        fail("crc-enabled select must still decode the bob row")
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}
+
+///|
+async test "真桶·对象内查询 JSON：json/select 解出 Records，CRC 逐帧校验通过" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-select.json"
+      let payload = "{\"name\":\"alice\",\"age\":30}\n{\"name\":\"bob\",\"age\":25}\n"
+      let _ = client.put_object(
+        bucket,
+        key,
+        extra_bytes(payload),
+        content_type="application/json",
+      ) catch {
+        err => fail("put json: " + err.text())
+      }
+      let stream = client.select_object_json(
+        bucket,
+        key,
+        "SELECT * FROM OSSOBJECT",
+        json_type="LINES",
+      ) catch {
+        err => fail("json select: " + err.text())
+      }
+      let rows = @utf8.decode_lossy(@oss.select_records(stream))
+      println("json select rows=" + rows)
+      if rows.find("alice") is None {
+        fail("json/select must decode the alice record out of the real stream")
+      }
+      let crc_stream = client.select_object_json(
+        bucket,
+        key,
+        "SELECT * FROM OSSOBJECT",
+        json_type="LINES",
+        enable_payload_crc=true,
+      ) catch {
+        err => fail("json select with crc: " + err.text())
+      }
+      let crc_rows = @utf8.decode_lossy(@oss.select_records(crc_stream))
+      if crc_rows.find("bob") is None {
+        fail("crc-enabled json/select must still decode the bob record")
+      }
+      extra_cleanup(client, bucket, [key])
     }
   }
 }
