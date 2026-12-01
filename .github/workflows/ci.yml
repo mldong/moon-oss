@@ -119,6 +119,12 @@ jobs:
           export MOON_HOME="$HOME/.moon"
           bash scripts/readme-check.sh
 
+      - name: Run example
+        run: |
+          out=$(moon run --target wasm --no-render examples/hello)
+          echo "$out"
+          echo "$out" | grep -q "OSS4-HMAC-SHA256 Credential=ak-example/"
+
       - name: Generated interface is up to date
         run: |
           moon info --target wasm
@@ -188,32 +194,19 @@ jobs:
       - name: Publish (re-entrant, skip if the index already has this version)
         run: bash .github/scripts/publish-if-absent.sh . mldong/moon-oss
 
-      # 上传 200／版本可见／用户装得到是三件事，这一步只认第三件：按新用户的路径建空工程，用
-      # `moon add`（不给版本号，由注册表解析）引刚发上去的那一代，把解析到的 pin 打进 log，
-      # 再真编译真跑。
-      # 为什么不用 `import { "mldong/moon-oss" }`：这个版本的 moon.mod 拒绝无版本号的 registry 依赖
-      # （实测 "moon.mod only supports versioned registry dependencies in import"）。
-      # 探针里的表达式抄自已过门禁的 README 最小用法块，不是现编的 API。
-      # pin 那一行用 grep -oE 现读，**别把日志里的掩码串（***）抄进模式**——那是上一轮踩过的死格。
-      - name: Consumer leg — install the just-published version and build against it
+      # 上传 200／版本可见／用户装得到是三件事，这一步只认第三件，而且只认 README 写的那条路：
+      # scripts/readme-package-check.sh 从 README 抽 `moon add` 清单、`moon.pkg` import 块与
+      # 最小用法代码块，空工程照抄真装真跑。安装清单少一件、别名对不上都会在这条红。
+      # 发布后索引与制品的传播有尾（上传 200 ≠ 装得到），故整条重试 3 次；用了几次进 summary。
+      - name: Consumer leg — follow README install steps against the just-published version
         run: |
           export MOON_HOME="$HOME/.moon"
-          moon update
-          probe="$RUNNER_TEMP/consumer-oss"
-          rm -rf "$probe"; mkdir -p "$probe/lib"
-          printf 'name = "mldong/consumer_probe_oss"\nversion = "0.0.0"\npreferred_target = "wasm"\n' > "$probe/moon.mod"
-          printf 'import {\n  "mldong/moon-oss/oss" @sdk,\n  "mldong/moon-oss/auth" @ossauth,\n  "mldong/moon-oss/config" @ossconfig,\n}\n' > "$probe/lib/moon.pkg"
-          printf 'test "the just-published module installs and works" {\n  let credentials = @ossauth.Credentials::new("ak-example", "sk-example")\n  let signed = credentials.sign_at("cn-zhangjiakou", 1792305684000L, @ossauth.RequestToSign::{\n    verb: "GET",\n    canonical_uri: "/demo-bucket/note.txt",\n    query: [("acl", "")],\n    headers: [("x-oss-date", "20261018T064124Z")],\n  })\n  assert_eq(signed.scope, "20261018/cn-zhangjiakou/oss/aliyun_v4_request")\n  let config = @ossconfig.Config::new("oss-cn-zhangjiakou.aliyuncs.com", "cn-zhangjiakou", credentials)\n  assert_eq(config.canonical_uri_of("demo-bucket", key="note.txt"), "/demo-bucket/note.txt")\n  let _ = @sdk.BucketListing::{ names: ["demo-bucket"], body: "" }\n}\n' > "$probe/lib/probe_test.mbt"
-          cd "$probe"
-          # 发布后索引与制品的传播有尾（上传 200 ≠ 装得到），故重试 3 次；用了几次才装到进 summary。
           a=1
-          until moon add mldong/moon-oss; do
+          until bash scripts/readme-package-check.sh; do
             if [ "$a" -ge 3 ]; then
-              echo "::error::连试 3 次都从注册表装不到刚发上去的 mldong/moon-oss —— 这次是真没装得到"
+              echo "::error::连试 3 次都不能按 README 装到并跑通刚发上去的 mldong/moon-oss"
               exit 1
             fi
             a=$((a + 1)); moon update >/dev/null 2>&1 || true; sleep 20
           done
-          echo "consumer leg 安装所用尝试次数：$a / 3" >> "$GITHUB_STEP_SUMMARY"
-          echo "注册表解析到的 pin：$(grep -oE 'mldong/moon-oss@[0-9.]*' moon.mod | head -1)"
-          moon test --target wasm --no-render
+          echo "consumer leg 通过所用尝试次数：$a / 3" >> "$GITHUB_STEP_SUMMARY"

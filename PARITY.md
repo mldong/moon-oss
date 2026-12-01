@@ -2,9 +2,9 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.20.0`
-> 当前公开面：81 个 `Client::` 方法（0.20.0）
-> 状态：现有行先记 `已实现`，真桶证据待按基线逐行复核
+> 本仓版本：`mldong/moon-oss@0.20.3`
+> 当前公开面：82 个 `Client::` 方法（0.20.3）
+> 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
 
@@ -36,7 +36,7 @@
 | ID | 官方操作 | 我们的方法 | 状态 | 备注 |
 |---|---|---|---|---|
 | OSS-OBJ-006 | x-oss-storage-class（存储类） | 写入 `put_object`/`copy_object`/`create_multipart_upload`；回读 `stat_object`/`list_objects` | 真桶已验证 | 2026-10-22 真桶绿；`ObjectStat`/`ObjectInfo` 已加 `storage_class` 字段，需抬版本 |
-| OSS-OBJ-008 | Content-MD5 / CRC64 | `put_object` / `upload_part` 已收 `content_md5~` 或 `compute_md5~` | 实现中 | 自动 MD5 2026-10-22 真桶绿；CRC64 未公开 |
+| OSS-OBJ-008 | Content-MD5 / CRC64 | `put_object` / `upload_part` 收 `content_md5~` 或 `compute_md5~`；读回 `object_crc64` | 真桶已验证 | 自动 MD5 2026-10-22 真桶绿；CRC64 读回见 OSS-OBJ-013（CRC-64/XZ，与桶侧响应头逐位相同） |
 
 ### P1 · 控制面与厂商数据面扩展
 
@@ -84,11 +84,11 @@
 | Path-style 寻址 | 不适用 | OSS 仅收 virtual-hosted；真桶实测 path 一律 403 |
 | 细粒度 ACL grant | 待复核 | 官方 S3 兼容表只列三档 canned ACL；原生 grant 面按基线再确认 |
 | 桶创建/删除 | 纳入 P1，但不对 file-storage 门面开放 | 账号级动作，误用代价高 |
-| README 的 S3 写入侧表述 | 需修正 | `moon-oss/README.md:7`、`:90` 写“S3 兼容层写入侧会被授权层拒”；阶段 G §1 实测是对象写入通、仅 canned ACL 写 403 |
+| README 的 S3 写入侧表述 | 已修正（2026-12-01） | 原 `README.md:7` 写“S3 兼容层写入侧会被授权层拒”；现按实测改为对象写入通、仅 canned ACL 写 403 |
 
 ## 4. 下一批
 
-1. 现有 22 法真桶已复核（2026-10-22）；`post_object` 已补 V4 表单签名（`x-oss-signature-version` 那一族）并真桶绿，V1 仍可用。
-2. 存储类回读：`ObjectStat`/`ObjectInfo` 加 `storage_class` 字段需拍公开结构变更与版本号。
-3. 校验和：自动 MD5 与 CRC64 读回都已接；CRC64 实测是 CRC-64/XZ 变体（不是非反射 ECMA-182），实现与真桶头逐位相同。
-4. P0 清完后开 P1 桶控制面；破坏性操作先写安全边界再写实现。
+1. 请求层重试策略：当前只有操作级重发，没有按状态码／错误分类的请求层策略。
+2. SelectObject：补 JSON 输入与 CRC 校验（现只解 CSV 事件流）。
+3. 桶配置写侧真桶档：各 `put_*`／`delete_*` 现只落离线件；需独立测试桶后逐族复跑，建/删桶同理。
+4. 可选扩展模块：`x-oss-process` 图片处理（独立模块，不计入核心）。

@@ -1,6 +1,6 @@
 name = "mldong/moon-oss"
 
-version = "0.20.2"
+version = "0.20.3"
 
 license = "Apache-2.0"
 

@@ -4,8 +4,38 @@
 （`OSS4-HMAC-SHA256`）。它不认识存储核心层的 `FileInfo`，也不依赖任何上层——纯对象操作、
 备份、静态站发布都可以直接用。
 
-这不是"把 S3 兼容层换个端点"：OSS 的 S3 兼容层写入侧会被授权层拒，而原生协议这一族
-（`x-oss-*` 头、V4 查询串签名、`x-oss-copy-source`）本来就与 SigV4 不同名、不同形状。
+OSS 的 S3 兼容层与原生协议不是同一套形状：兼容层的对象写入是通的，实测只有 canned ACL 写
+被桶策略拒（403 `AccessDenied`）；而原生协议这一族（`x-oss-*` 头、V4 查询串签名、
+`x-oss-copy-source`）本来就与 SigV4 不同名、不同形状。
+
+## 装法
+
+```bash
+moon add mldong/moon-oss
+moon add mldong/moon-hutool
+moon add moonbitlang/async
+```
+
+后两件是直接依赖，要单独装：MoonBit 不会把传递依赖暴露成可 import 的包，少了它们，
+`@transport` 或 `async` 相关的代码在 `moon check` 时会报 `package ... is not imported`。
+版本号不用手写，`moon add` 会从注册表解析。
+
+把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致）：
+
+```moonbit
+import {
+  "mldong/moon-oss/oss" @sdk,
+  "mldong/moon-oss/auth" @ossauth,
+  "mldong/moon-oss/config" @ossconfig,
+  "mldong/moon-hutool/http" @transport,
+}
+
+supported_targets = "wasm+native"
+```
+
+装完先跑一遍 `moon check --target wasm`：它照你 `moon.pkg` 里那份 import 真解析一次。
+本库随当前最新工具链验证；浏览器与移动端用 `wasm` 档，服务端用 `native` 档
+（Windows 的 native 档需要 MSVC，CI 在 ubuntu 上两档都跑）。
 
 ## 最小用法
 
@@ -45,6 +75,28 @@ test "V4 的两条出口都由注入的时刻决定：Authorization 串与预签
 出问题时分得清是签名算错还是时钟漂移。真请求走 `Client` 上那些方法，它们自己读时钟。
 
 凭据类型刻意不派生 `Debug` 与 `ToJson`：一个"打印出来看看"的调试语句就把密钥写进日志了。
+
+## 可运行示例
+
+仓里带一个不需要凭据、不发请求的示例：
+
+```bash
+moon run --target wasm examples/hello
+```
+
+它把一条请求钉成可复现的签名样本，依次打印 scope、Authorization、预签名查询串、
+桶的虚主机名与规范化资源路径。
+
+## 怎么跑测试
+
+```bash
+moon test --target wasm
+```
+
+用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`
+四个环境变量；缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红。
+CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
+与零告警也各有一道闸。
 
 ## 寻址风格没有开关
 
@@ -106,3 +158,11 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 同一个桶既能被 `moon-s3`（走 S3 兼容层）打到也能被本仓打到，但结论不互借：兼容层的对象写入
 是通的，实测只在 canned ACL 写那一格被桶策略拒过（403）；本仓全程走原生协议。
 判"某个形状 OSS 认不认"，这里只认真桶读数。
+
+## 许可与参考来源
+
+Apache-2.0（见 [LICENSE](LICENSE)）。参考对象是阿里云 OSS 官方 API 参考；参考实现基线取官方
+Go SDK `aliyun/alibabacloud-oss-go-sdk-v2`（Apache-2.0），并交叉核对 Java SDK。操作命名、参数
+形状与行为口径按官方文档与参考实现确定，协议细节以真桶实测为准；代码全部为 MoonBit 原创，
+未移植或翻译任何第三方源码。依赖只有官方异步运行时 `moonbitlang/async` 与自维护工具库
+`mldong/moon-hutool`（Apache-2.0）。
