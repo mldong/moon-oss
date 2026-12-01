@@ -57,6 +57,7 @@ pub async fn Client::get_object(
   if_none_match~ : String = "",
   if_modified_since~ : String = "",
   if_unmodified_since~ : String = "",
+  process~ : String = "",
 ) -> ObjectData raise @error.OssError {
   let extra = conditional_headers(
     if_match~,
@@ -67,7 +68,13 @@ pub async fn Client::get_object(
   if !range.is_empty() {
     extra.push(("range", range))
   }
-  let response = request(self, "GET", bucket, key~, extra_headers=extra)
+  // 图片处理等实时处理走这条：x-oss-process 是查询参数，V4 规则下全量入签
+  let query : Array[(String, String)] = if process.is_empty() {
+    []
+  } else {
+    [("x-oss-process", process)]
+  }
+  let response = request(self, "GET", bucket, key~, query~, extra_headers=extra)
   let body = read_all(response.body)
   response.body.close()
   ObjectData::{

@@ -48,6 +48,7 @@ ALIASES = [
     ("osserror", "mldong/moon-oss/error"),
     ("transport", "mldong/moon-hutool/http"),
     ("xml", "mldong/moon-oss/oss"),
+    ("image", "mldong/moon-oss/image"),
 ]
 RUNTIME = [
     ("utf8", "moonbitlang/core/encoding/utf8"),
@@ -59,18 +60,24 @@ found = re.search(r"## 最小用法\s+```moonbit\n(.*?)\n```", src, re.S)
 if not found:
     raise SystemExit("README 里没有「最小用法」的 moonbit 代码块，这条门禁等于没跑")
 code = found.group(1)
-if "async test" not in code and "test \"" not in code:
+# 图片处理节（Issues #3）：有就一起抽出来真编译真跑——文档块不进门禁就会烂
+blocks = [code]
+image = re.search(r"## 图片处理（x-oss-process）.*?```moonbit\n(.*?)\n```", src, re.S)
+if image:
+    blocks.append(image.group(1))
+all_code = "\n".join(blocks)
+if "async test" not in all_code and "test \"" not in all_code:
     raise SystemExit("README 的代码块里没有 test：它不会被执行，门禁就只剩编译")
 io.open(os.path.join(check, "readme_oss_test.mbt"), "w",
-        encoding="utf-8", newline="\n").write(code + "\n")
+        encoding="utf-8", newline="\n").write(all_code + "\n")
 
 entries = []
 for alias, pkg in ALIASES + RUNTIME:
-    if ("@" + alias + ".") in code:
+    if ("@" + alias + ".") in all_code:
         entries.append('  "%s" @%s,' % (pkg, alias))
 # async 运行时只在抽出来的代码真用得上时才引：文档块可能是纯同步的（例如只算签名与 URL），
 # 无条件引就是 unused_package 警告，零警告口径下会把门禁永久钉红。
-if any(tok in code for tok in ("async test", "await ", "@async.")):
+if any(tok in all_code for tok in ("async test", "await ", "@async.")):
     entries.append('  "moonbitlang/async",')
 Q = chr(34)
 text = (
@@ -79,7 +86,7 @@ text = (
     + "supported_targets = " + Q + "wasm+native" + Q + "\n"
 )
 io.open(os.path.join(check, "moon.pkg"), "w", encoding="utf-8", newline="\n").write(text)
-print("extracted 1 block, imports %d" % len(entries))
+print("extracted %d block(s), imports %d" % (len(blocks), len(entries)))
 PY
 
 cd "$WORK"

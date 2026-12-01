@@ -21,4 +21,5 @@ import {
   "moonbitlang/async",
   "moonbitlang/core/env",
   "mldong/moon-hutool/digest",
+  "mldong/moon-oss/image",
 } for "test"

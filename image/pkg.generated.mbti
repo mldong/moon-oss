@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mldong/moon-oss/image"
+
+import {
+  "mldong/moon-oss/error",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct ImageProcess {
+  // private fields
+}
+pub fn ImageProcess::auto_orient(Self, enable? : Bool) -> Self
+pub fn ImageProcess::crop(Self, w? : Int32?, h? : Int32?, x? : Int32?, y? : Int32?, gravity? : String) -> Self raise @error.OssError
+pub fn ImageProcess::format(Self, String) -> Self raise @error.OssError
+pub fn ImageProcess::new() -> Self
+pub fn ImageProcess::quality(Self, Int32) -> Self raise @error.OssError
+pub fn ImageProcess::resize(Self, w? : Int32?, h? : Int32?, l? : Int32?, s? : Int32?, p? : Int32?, mode? : String, limit? : Bool, color? : String) -> Self raise @error.OssError
+pub fn ImageProcess::rotate(Self, Int32) -> Self raise @error.OssError
+pub fn ImageProcess::style(Self, String) -> Self raise @error.OssError
+pub fn ImageProcess::text(Self) -> String raise @error.OssError
+
+// Type aliases
+
+// Traits

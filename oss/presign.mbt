@@ -4,14 +4,23 @@
 
 ///|
 /// 免凭据下载 URL。签好之后**任何**持有它的人都能取——有效期就是唯一的控制面，
-/// 所以上限由签名那层把关，不在这里放宽。
+/// 所以上限由签名那层把关，不在这里放宽。`process~` 给图片处理参数串（image 包
+/// 拼出来的那份）：它是查询参数，进 V4 规范查询块参与签名。
 pub fn Client::presigned_get_url(
   self : Client,
   bucket : String,
   key : String,
   expires_sec~ : Int64 = 600L,
+  process~ : String = "",
 ) -> String raise @error.OssError {
-  self.presigned_url("GET", bucket, key~, expires_sec~, content_type="")
+  self.presigned_url(
+    "GET",
+    bucket,
+    key~,
+    expires_sec~,
+    content_type="",
+    process~,
+  )
 }
 
 ///|
@@ -24,7 +33,14 @@ pub fn Client::presigned_put_url(
   expires_sec~ : Int64 = 600L,
   content_type~ : String = "",
 ) -> String raise @error.OssError {
-  self.presigned_url("PUT", bucket, key~, expires_sec~, content_type~)
+  self.presigned_url(
+    "PUT",
+    bucket,
+    key~,
+    expires_sec~,
+    content_type~,
+    process="",
+  )
 }
 
 ///|
@@ -37,6 +53,7 @@ fn Client::presigned_url(
   key~ : String = "",
   expires_sec~ : Int64 = 600L,
   content_type~ : String = "",
+  process~ : String = "",
 ) -> String raise @error.OssError {
   let config = self.config
   // STS 令牌走查询串：OSS 预签名的 V4 查询签名把 `security-token` 计入规范查询块。
@@ -44,6 +61,11 @@ fn Client::presigned_url(
     config.credentials().security_token() {
     Some(token) => [("security-token", token)]
     None => []
+  }
+  let query = if process.is_empty() {
+    token_query
+  } else {
+    token_query + [("x-oss-process", process)]
   }
   let timestamp = @auth.iso8601_basic(@auth.now_millis())
   let headers : Array[(String, String)] = if content_type.is_empty() {
@@ -56,7 +78,7 @@ fn Client::presigned_url(
     .presign_at(config.region_of(), timestamp, expires_sec, @auth.RequestToSign::{
       verb,
       canonical_uri: config.canonical_uri_of(bucket, key~),
-      query: token_query,
+      query,
       headers,
     })
   config.url_of(bucket, key~) + "?" + signed.query

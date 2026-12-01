@@ -981,3 +981,70 @@ async test "真桶·TransferManager 下载与跨桶搬运" {
     }
   }
 }
+
+///|
+async test "真桶·图片处理：resize 与 format,webp 各取一次，读回 Content-Type" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-img.png"
+      let _ = client.put_object(
+        bucket,
+        key,
+        tiny_png(),
+        content_type="image/png",
+      ) catch {
+        err => fail("put png: " + err.text())
+      }
+      // 1x1 源图不做放大档（默认 limit_1 会拦），缩到 1x1 证明 resize 管道真跑过。
+      // 基础图片处理（缩放/格式转换）是 OSS 原生常开能力，出错就该红，没有"未开启"档。
+      let process = @image.ImageProcess::new()
+        .resize(w=Some(1), h=Some(1))
+        .text()
+      println("process=" + process)
+      let resized = client.get_object(bucket, key, process~) catch {
+        err => fail("resize: " + err.text())
+      }
+      println(
+        "resize content-type=" +
+        or_blank(resized.content_type) +
+        " bytes=" +
+        resized.body.length().to_string(),
+      )
+      let webp = client.get_object(
+        bucket,
+        key,
+        process=@image.ImageProcess::new().format("webp").text(),
+      ) catch {
+        err => fail("format webp: " + err.text())
+      }
+      let webp_type = or_blank(webp.content_type)
+      println(
+        "webp content-type=" +
+        webp_type +
+        " bytes=" +
+        webp.body.length().to_string(),
+      )
+      if webp_type.find("image/webp") is None {
+        fail("format,webp must come back as image/webp")
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}
+
+///|
+fn tiny_png() -> Bytes {
+  // 合法 1x1 RGBA PNG（70 字节，CRC 逐块验过）——手打错的字节会让服务端
+  // 静默回原图，这一格曾被假绿过
+  Bytes::from_array([
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
+    0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156,
+    99, 248, 207, 192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73,
+    69, 78, 68, 174, 66, 96, 130,
+  ])
+}

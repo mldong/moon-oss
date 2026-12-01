@@ -35,8 +35,8 @@ jobs:
     env:
       # 10-22 夜从 24 抬到 78：批删/标签/分片复制列举/PostObject V1/条件/自动 MD5/CRC64/
       # 存储类/桶 CRUD/ACL/版本/CORS/归档解冻/桶标签/桶日志/网站托管/桶加密/追加写/生命周期/防盗链/软链接的离线件与六条 live 腿。
-      # 12-01 从 102 抬到 115：请求层重试（RetryPolicy/with_retry 桩测 12 条 + 真桶冒烟 1 条）；再抬到 129：SelectObject 官方帧协议解码器、CRC 校验、JSON 档与参数归一（离线 15 条 + 真桶 CSV/JSON 两条）。
-      EXPECTED_TESTS: "129"
+      # 12-01 从 102 抬到 115：请求层重试（RetryPolicy/with_retry 桩测 12 条 + 真桶冒烟 1 条）；再抬到 129：SelectObject 官方帧协议解码器、CRC 校验、JSON 档与参数归一（离线 15 条 + 真桶 CSV/JSON 两条）；再抬到 141：图片处理 image 包（钉形与非法分支 9 条、入口桩测 3 条、真桶 resize+webp 1 条）。
+      EXPECTED_TESTS: "141"
     steps:
       - uses: actions/checkout@v4
 

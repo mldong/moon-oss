@@ -150,9 +150,49 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
+| 图片处理（`x-oss-process`） | `image` 包构造器＋`get_object` / `presigned_get_url` 的 `process~` | 已实现 |
 | STS 临时凭据（`x-oss-security-token`） | `Credentials::with_security_token`（请求头与预签名查询串） | 部分实现 |
 
 完整对标台账（官方基线、P0–P3、逐项证据）：[PARITY.md](PARITY.md)。
+
+## 图片处理（x-oss-process）
+
+处理动作在 OSS 服务端实时发生：`get_object` 与 `presigned_get_url` 都认 `process~` 参数，
+参数串用 `image` 包的构造器拼（纯拼串，不做本地编解码；越界与未知值在构造期就拒）。
+要用它，把 `"mldong/moon-oss/image" @image,` 加进你 `moon.pkg` 的 import 块：
+
+```moonbit
+test "图片处理参数与预签名：构造器拼串，x-oss-process 进签名" {
+  let process = @image.ImageProcess::new()
+    .auto_orient()
+    .resize(w=Some(320))
+    .quality(90)
+    .format("webp")
+    .text()
+  assert_eq(
+    process,
+    "image/auto-orient,1/resize,w_320/quality,q_90/format,webp",
+  )
+  let credentials = @ossauth.Credentials::new("ak-example", "sk-example")
+  let config = @ossconfig.Config::new(
+    "https://oss-cn-hangzhou.aliyuncs.com",
+    "cn-hangzhou",
+    credentials,
+  )
+  let client = @sdk.Client::new(config, @transport.AsyncHttpTransport::new())
+  let url = client.presigned_get_url("demo", "pic.jpg", process~)
+  assert_true(
+    url.find(
+        "x-oss-process=image%2Fauto-orient%2C1%2Fresize%2Cw_320%2Fquality%2Cq_90%2Fformat%2Cwebp",
+      )
+      is Some(_),
+  )
+}
+```
+
+支持的动作：`resize`（p/w/h/l/s/模式/limit/color）、`crop`（w/h/x/y/九宫格）、`rotate`、
+`quality`（绝对质量）、`format`（jpg/png/bmp/webp/gif/tiff/heic/avif）、`auto-orient`、
+`style`（独立前缀，必须独占）。水印、二维码、文档处理等其它 `x-oss-process` 族不在本包。
 
 ## 与 S3 客户端的分工
 

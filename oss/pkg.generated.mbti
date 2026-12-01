@@ -118,7 +118,7 @@ pub async fn Client::get_bucket_tagging(Self, String) -> ObjectTagging raise @er
 pub async fn Client::get_bucket_transfer_acceleration(Self, String) -> TransferAccelerationConfig? raise @error.OssError
 pub async fn Client::get_bucket_versioning(Self, String) -> String? raise @error.OssError
 pub async fn Client::get_bucket_website(Self, String) -> WebsiteConfig? raise @error.OssError
-pub async fn Client::get_object(Self, String, String, range? : String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String) -> ObjectData raise @error.OssError
+pub async fn Client::get_object(Self, String, String, range? : String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String, process? : String) -> ObjectData raise @error.OssError
 pub async fn Client::get_object_acl(Self, String, String) -> ObjectAcl raise @error.OssError
 pub async fn Client::get_object_tagging(Self, String, String) -> ObjectTagging raise @error.OssError
 pub async fn Client::get_symlink(Self, String, String) -> SymlinkInfo raise @error.OssError
@@ -132,7 +132,7 @@ pub async fn Client::list_parts(Self, String, String, String, part_number_marker
 pub fn Client::new(@config.Config, &@http.Transport) -> Self
 pub async fn Client::object_crc64(Self, String, String) -> String? raise @error.OssError
 pub async fn Client::post_object(Self, String, String, Bytes, content_type? : String, metadata? : Array[(String, String)], acl? : String, storage_class? : String, expires_sec? : Int64, success_action_status? : Int32, filename? : String, signature_version? : String) -> PostObjectResult raise @error.OssError
-pub fn Client::presigned_get_url(Self, String, String, expires_sec? : Int64) -> String raise @error.OssError
+pub fn Client::presigned_get_url(Self, String, String, expires_sec? : Int64, process? : String) -> String raise @error.OssError
 pub fn Client::presigned_put_url(Self, String, String, expires_sec? : Int64, content_type? : String) -> String raise @error.OssError
 pub async fn Client::put_bucket_acl(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_cname(Self, String, String) -> Unit raise @error.OssError

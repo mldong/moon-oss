@@ -73,7 +73,7 @@
 
 | ID | 能力 | 状态 | 备注 |
 |---|---|---|---|
-| OSS-EXT-001 | 图片处理（`x-oss-process` image/style） | 未开始 | 独立扩展模块 |
+| OSS-EXT-001 | 图片处理（`x-oss-process` image/style） | 已实现 | `image` 扩展包：`ImageProcess::new().resize/crop/rotate/quality/format/auto_orient/style().text()`；`get_object(process~)`、`presigned_get_url(process~)`。2026-12-01 真桶绿：1x1 PNG 上 `resize,w_1,h_1` 与 `format,webp` 各取一次（webp 回 `image/webp`）；构造器输出逐字对齐官方示例（resize `p_50`、crop 起点/九宫格），越界与未知值构造期拒。范围：不做本地转码；水印/二维码/文档处理/LiveChannel 不覆盖；crop 的 g_face/g_auto（需 IMM 绑定）与相对质量明确不做 |
 | OSS-EXT-002 | LiveChannel | 未开始 | 独立产品线 |
 | OSS-EXT-003 | Vectors / Tables / AI VibeFlow | 未开始 | 独立产品线，不计入存储 SDK |
 

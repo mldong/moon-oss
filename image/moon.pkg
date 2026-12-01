@@ -1,0 +1,5 @@
+import {
+  "mldong/moon-oss/error",
+}
+
+supported_targets = "wasm+native"
