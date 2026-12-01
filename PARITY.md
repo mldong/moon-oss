@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.20.3`
-> 当前公开面：82 个 `Client::` 方法（0.20.3）
+> 本仓版本：`mldong/moon-oss@0.21.0`
+> 当前公开面：85 个 `Client::` 方法（0.21.0，2026-12-01 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -88,7 +88,13 @@
 
 ## 4. 下一批
 
-1. 请求层重试策略：当前只有操作级重发，没有按状态码／错误分类的请求层策略。
-2. SelectObject：补 JSON 输入与 CRC 校验（现只解 CSV 事件流）。
-3. 桶配置写侧真桶档：各 `put_*`／`delete_*` 现只落离线件；需独立测试桶后逐族复跑，建/删桶同理。
-4. 可选扩展模块：`x-oss-process` 图片处理（独立模块，不计入核心）。
+上一批（0.21.0，2026-12-01 发布）四件已全部落地：请求层重试策略、SelectObject 的 JSON 输入与 CRC 校验、
+`x-oss-process` 图片处理扩展包、桶配置写侧真桶档（11 族写→读回→还原闭环）。下一批按现读缺口排：
+
+1. STS 临时凭据真桶档：请求头与预签名查询串两条出口都已接，缺一次带真实 STS 凭据的端点复跑（OSS-SEC-001）。
+2. 三族写侧的账户级前置：清单需 RAM 角色 ARN、自定义域需 CNAME 的 TXT 归属校验、资源组需可用资源组 ID；
+   前置补齐后把 OSS-BKT-017/018/019 从「部分真桶」抬到写侧闭环。
+3. 细粒度 ACL grant 面按 Go/Java 基线复核（§3 现记「待复核」）。
+4. 工装（待拍）：CI 的 SKIP 哨兵只 grep wasm 档的 `live_test`／`live_extra_test`，写侧档与 native 档未纳哨兵，
+   条数断言本身不能证明真端点腿跑过。
+5. 明确不做：LiveChannel、Vectors／Tables／AI VibeFlow 属独立产品线，不计入存储 SDK。
