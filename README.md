@@ -149,6 +149,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 桶配置写 | 上述九族的 `put_*` / `delete_*` | 部分实现（只有离线件） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
+| 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
 | STS 临时凭据（`x-oss-security-token`） | `Credentials::with_security_token`（请求头与预签名查询串） | 部分实现 |
 
 完整对标台账（官方基线、P0–P3、逐项证据）：[PARITY.md](PARITY.md)。

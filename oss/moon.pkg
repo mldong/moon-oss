@@ -4,9 +4,11 @@ import {
   "mldong/moon-oss/error",
   "mldong/moon-hutool/digest",
   "mldong/moon-hutool/http" @transport,
+  "mldong/moon-hutool/sched",
   "mldong/moon-hutool/text",
   "moonbitlang/core/encoding/base64",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/random",
   "moonbitlang/core/string",
 }
 

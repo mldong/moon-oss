@@ -67,7 +67,7 @@
 |---|---|---|---|
 | OSS-SEC-001 | STS 临时凭据（`x-oss-security-token`） | 部分实现 | 请求头 + 预签名查询串（`security-token`）都已接；缺 STS 凭据未真桶 |
 | OSS-CNV-001 | 传输管理器（上传/下载/跨桶搬运） | `TransferManager::upload` `download` `copy_to`（持阈值/进度/续传状态） | 真桶已验证 | 2026-10-24 真桶绿：分片上传+进度、分片 Range 下载拼接、跨桶分片复制 |
-| OSS-CNV-002 | TransferManager / 分页器 / 重试策略 | 已实现 | 翻页器、进度回调（`progress~`）、断点续传（`put_bytes_resumable`）、`TransferManager` 上传/分片下载/跨桶搬运均已落且真桶绿（`live_extra_test.mbt` 三条「真桶·…」腿）；重试仍是操作级重发，无请求层策略 |
+| OSS-CNV-002 | TransferManager / 分页器 / 重试策略 | 已实现 | 翻页器、进度回调（`progress~`）、断点续传（`put_bytes_resumable`）、`TransferManager` 上传/分片下载/跨桶搬运均已落且真桶绿（`live_extra_test.mbt` 三条「真桶·…」腿）；请求层重试已落：`RetryPolicy`＋`Client::with_retry`（默认关闭；可重试＝传输层 `Network`/`Timeout` 与 408/429/5xx，`POST` 与流式体永不重发；指数退避＋封顶＋可选抖动，等待与随机源显式注入；耗尽的最终错误带尝试次数）——重发/退避语义钉在离线桩测（`retry_test.mbt`），真桶腿开着策略走通（`live_object_test.mbt`「重试策略开着走通」） |
 
 ### P3 · 可选模块
 

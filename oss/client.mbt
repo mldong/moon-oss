@@ -2,6 +2,8 @@
 pub struct Client {
   config : @config.Config
   transport : &@transport.Transport
+  /// `None` ＝ 请求层不重试（默认）。经 `Client::with_retry` 配置。
+  priv retry : RetryPlan?
 }
 
 ///|
@@ -11,5 +13,5 @@ pub fn Client::new(
   config : @config.Config,
   transport : &@transport.Transport,
 ) -> Client {
-  Client::{ config, transport, }
+  Client::{ config, transport, retry: None, }
 }

@@ -1,5 +1,5 @@
 ///|
-/// 发一次已签名的请求，并把非 2xx 翻成 `OssError::Service`。
+/// 发一条已签名的请求，并把非 2xx 翻成 `OssError::Service`。
 ///
 /// 三处形状值得说明：
 /// · `host` **既不入签也不上海报**——OSS V4 的规范化头块不含 host（与 AWS SigV4 不同，
@@ -8,6 +8,10 @@
 /// · 查询参数**全部**进签名串（V4 的规则，与 V1 的"只子资源入签"不同）。
 /// · 发出去的查询串用的就是**规范化那一串**（编码后、排序后）。签名与实际不一致是
 ///   这一族最难查的错，所以不让两处各自拼一遍。
+///
+/// 重试（`Client::with_retry` 配置，默认关）：循环包的是**签名+发送**这一段——每次重发
+/// 重新读时钟重签，不复用上一次的 Authorization；可重试档与永不重发的边界见 retry.mbt
+/// 头注。重发前把上一条的应答体读尽（连接池只收读尽的线），再按退避等一轮。
 async fn request(
   client : Client,
   verb : String,
@@ -22,55 +26,111 @@ async fn request(
     Some(token) => extra_headers + [("x-oss-security-token", token)]
     None => extra_headers
   }
-  let millis = @auth.now_millis()
-  let timestamp = @auth.iso8601_basic(millis)
-  let signed_headers : Array[(String, String)] = @auth.required_headers(
-      timestamp,
-    ) +
-    extra_headers
-  let signature = config
-    .credentials()
-    .sign_at(config.region_of(), millis, @auth.RequestToSign::{
-      verb,
-      canonical_uri: config.canonical_uri_of(bucket, key~),
-      query,
-      headers: signed_headers,
+  let max_attempts = match client.retry {
+    Some(plan) => plan.policy.max_attempts
+    None => 1
+  }
+  let may_retry = replayable(verb, body) && max_attempts > 1
+  let mut attempt = 1
+  while true {
+    let millis = @auth.now_millis()
+    let timestamp = @auth.iso8601_basic(millis)
+    let signed_headers : Array[(String, String)] = @auth.required_headers(
+        timestamp,
+      ) +
+      extra_headers
+    let signature = config
+      .credentials()
+      .sign_at(config.region_of(), millis, @auth.RequestToSign::{
+        verb,
+        canonical_uri: config.canonical_uri_of(bucket, key~),
+        query,
+        headers: signed_headers,
+      })
+    let canonical_query = @auth.canonical_query_string(query)
+    let url = config.url_of(bucket, key~)
+    let full_url = if canonical_query.is_empty() {
+      url
+    } else {
+      url + "?" + canonical_query
+    }
+    let wire : Array[@transport.Header] = []
+    for pair in signed_headers {
+      wire.push(@transport.Header::{ name: pair.0, value: pair.1, })
+    }
+    wire.push(@transport.Header::{
+      name: "authorization",
+      value: signature.authorization,
     })
-  let canonical_query = @auth.canonical_query_string(query)
-  let url = config.url_of(bucket, key~)
-  let full_url = if canonical_query.is_empty() {
-    url
-  } else {
-    url + "?" + canonical_query
-  }
-  let wire : Array[@transport.Header] = []
-  for pair in @auth.required_headers(timestamp) + extra_headers {
-    wire.push(@transport.Header::{ name: pair.0, value: pair.1, })
-  }
-  wire.push(@transport.Header::{
-    name: "authorization",
-    value: signature.authorization,
-  })
-  let http_method = method_of(verb)
-  let response = client.transport.send(@transport.Request::{
-    http_method,
-    url: full_url,
-    headers: wire,
-    body,
-  }) catch {
-    err => raise @error.Network(transport_text(err))
-  }
-  if response.status >= 200 && response.status < 300 {
-    response
-  } else {
+    let http_method = method_of(verb)
+    let outcome = attempt_send(client, @transport.Request::{
+      http_method,
+      url: full_url,
+      headers: wire,
+      body,
+    })
+    let response = match outcome {
+      Answered(answer) => answer
+      Rejected(err) => {
+        if may_retry && attempt < max_attempts && transport_retryable(err) {
+          wait_before_retry(client.retry, attempt)
+          attempt += 1
+          continue
+        }
+        network_failure(attempts_note(transport_text(err), attempt))
+      }
+    }
+    if response.status >= 200 && response.status < 300 {
+      return response
+    }
+    if may_retry && attempt < max_attempts && status_retryable(response.status) {
+      discard_body(response)
+      wait_before_retry(client.retry, attempt)
+      attempt += 1
+      continue
+    }
     let body_stream = response.body
     let text = response_body_text(body_stream, response.status)
-    raise @error.Service(@error.ServiceError::{
+    let _ = service_failure({
       status: response.status,
       code: xml_error_code(text),
-      message: or_empty(xml_first(text, "Message")),
+      message: attempts_note(or_empty(xml_first(text, "Message")), attempt),
       request_id: header_of(response.headers, "x-oss-request-id"),
     })
+  }
+  // 循环只有 return / raise 两个出口，这里不可达；给类型收口用
+  raise @error.BadResponse("unreachable: request loop exited")
+}
+
+///|
+/// 发一发（只包传输层）。应答与传输失败都按值交回，把"重试还是终局"的裁决留在
+/// `request` 的循环里——`catch` 处理块是表达式位置，放不下 `continue`。
+priv enum Attempt {
+  Answered(@transport.Response)
+  Rejected(@transport.TransportError)
+}
+
+///|
+/// 终局抛出收在这两个 helper 里：match 臂是值位置，裸 `raise` 在那里拿不到外层
+/// 签名约定的错误类型；包一层让臂值统一成 `Response`，raise 的类型由 helper 签名钉住。
+fn network_failure(text : String) -> @transport.Response raise @error.OssError {
+  raise @error.Network(text)
+}
+
+///|
+fn service_failure(
+  details : @error.ServiceError,
+) -> @transport.Response raise @error.OssError {
+  raise @error.Service(details)
+}
+
+///|
+async fn attempt_send(
+  client : Client,
+  outgoing : @transport.Request,
+) -> Attempt noraise {
+  Answered(client.transport.send(outgoing)) catch {
+    err => Rejected(err)
   }
 }
 

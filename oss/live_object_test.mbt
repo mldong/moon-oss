@@ -515,3 +515,37 @@ fn has_pair(
   }
   found
 }
+
+///|
+async test "真桶·重试策略开着走通：写→带策略读→删，读数与不带策略一致" {
+  match live_env() {
+    None => skip_note()
+    Some(environment) => {
+      let client = build(environment.0, environment.1, environment.3) catch {
+        err => fail("oss setup: " + err.text())
+      }
+      let bucket = environment.2
+      let key = live_key("retry-smoke.txt")
+      let payload = "moon-oss retry smoke"
+      let _ = client.put_object(bucket, key, bytes_of(payload)) catch {
+        err => fail("put_object: " + err.text())
+      }
+      // 重发/退避的语义钉在离线桩测里；这一条证明公开件在真桶上开着策略不改变读数
+      let policy = @oss.RetryPolicy::{
+        max_attempts: 3,
+        base_delay_ms: 100L,
+        max_delay_ms: 1000L,
+        jitter: true,
+      }
+      let retrying = client.with_retry(policy)
+      let data = retrying.get_object(bucket, key) catch {
+        err => fail("get_object with retry: " + err.text())
+      }
+      assert_eq(text_of(data.body), payload)
+      let _ = client.delete_object(bucket, key) catch {
+        err => fail("delete_object: " + err.text())
+      }
+      println("retry-enabled get ok: bytes=" + data.body.length().to_string())
+    }
+  }
+}

@@ -5,6 +5,7 @@ import {
   "mldong/moon-hutool/http",
   "mldong/moon-oss/config",
   "mldong/moon-oss/error",
+  "moonbitlang/core/random",
 }
 
 // Values
@@ -73,6 +74,7 @@ pub(all) struct BucketReferer {
 pub struct Client {
   config : @config.Config
   transport : &@http.Transport
+  // private fields
 }
 pub async fn Client::abort_multipart_upload(Self, String, String, String) -> Unit raise @error.OssError
 pub async fn Client::append_object(Self, String, String, Bytes, position? : Int64, content_type? : String) -> AppendResult raise @error.OssError
@@ -156,6 +158,7 @@ pub async fn Client::select_object_csv_records(Self, String, String, String, rec
 pub async fn Client::stat_object(Self, String, String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String) -> ObjectStat raise @error.OssError
 pub async fn Client::upload_part(Self, String, String, String, Int32, Bytes, content_md5? : String, compute_md5? : Bool) -> String raise @error.OssError
 pub async fn Client::upload_part_copy(Self, String, String, String, String, String, Int32, copy_source_range? : String, copy_source_if_match? : String, copy_source_if_none_match? : String, copy_source_if_modified_since? : String, copy_source_if_unmodified_since? : String) -> UploadPartCopyResult raise @error.OssError
+pub fn Client::with_retry(Self, RetryPolicy, sleep? : async (Int32) -> Unit noraise, rng? : @random.Rand?) -> Self
 
 pub(all) struct CnameInfo {
   domain : String
@@ -339,6 +342,13 @@ pub(all) struct ResumeUpload {
   resume_upload_id : String
   resume_offset : Int32
   resume_parts : Array[(Int32, String)]
+}
+
+pub(all) struct RetryPolicy {
+  max_attempts : Int32
+  base_delay_ms : Int64
+  max_delay_ms : Int64
+  jitter : Bool
 }
 
 pub(all) struct SymlinkInfo {
