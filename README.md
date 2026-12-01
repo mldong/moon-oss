@@ -27,6 +27,7 @@ import {
   "mldong/moon-oss/oss" @sdk,
   "mldong/moon-oss/auth" @ossauth,
   "mldong/moon-oss/config" @ossconfig,
+  "mldong/moon-oss/error" @osserror,
   "mldong/moon-hutool/http" @transport,
 }
 
@@ -69,12 +70,28 @@ test "V4 的两条出口都由注入的时刻决定：Authorization 串与预签
   assert_eq(config.canonical_uri_of("demo-bucket", key="note.txt"), "/demo-bucket/note.txt")
   let _client = @sdk.Client::new(config, @transport.AsyncHttpTransport::new())
 }
+
+test "错误出口：每个公开方法都 raise OssError，四臂分得清" {
+  let outcome = try {
+    let _ = @ossauth.Credentials::new("", "sk-example")
+    "no error"
+  } catch {
+    @osserror.OssError::BadParam(msg) => "oss bad-param: " + msg
+    err => err.text()
+  }
+  assert_eq(outcome, "oss bad-param: access key is empty")
+}
 ```
 
 时钟是入参而不是内部取 `now()`：这样"请求→签名"整条链能被钉成一份可复现的样本，
 出问题时分得清是签名算错还是时钟漂移。真请求走 `Client` 上那些方法，它们自己读时钟。
 
 凭据类型刻意不派生 `Debug` 与 `ToJson`：一个"打印出来看看"的调试语句就把密钥写进日志了。
+
+所有公开方法都 `raise @osserror.OssError`，四臂各有含义：`BadParam`（参数在本地就被拒）、
+`Network`（没连上）、`BadResponse`（2xx 但回包缺必需字段）、`Service`（服务端拒绝，带
+status／`Code`／message／`x-oss-request-id`）。`text()` 把它拼成一行不含凭据的读数；
+要按臂分别处理就在 `catch` 里按构造器匹配（上例 `err` 的类型就是 `@osserror.OssError`）。
 
 ## 可运行示例
 
@@ -83,6 +100,9 @@ test "V4 的两条出口都由注入的时刻决定：Authorization 串与预签
 ```bash
 moon run --target wasm examples/hello
 ```
+
+这条命令在**本仓根目录**跑。只装了包的消费工程没有 `examples/` 目录——示例随包发布，
+落在 `.mooncakes/mldong/moon-oss/` 下，进那个目录跑同一条命令即可。
 
 它把一条请求钉成可复现的签名样本，依次打印 scope、Authorization、预签名查询串、
 桶的虚主机名与规范化资源路径。
@@ -93,8 +113,11 @@ moon run --target wasm examples/hello
 moon test --target wasm
 ```
 
-用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`
-四个环境变量；缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红。
+用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`、
+`OSS_WRITE_BUCKET` 五个环境变量（最后一件是桶配置写侧专用的测试桶，与读侧的对象桶分开）；
+缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红。
+真桶腿打的是公网端点，首跑可能间歇红在 `oss network: timeout`（位置不固定，复跑即绿是常态）；
+本地跑红了先原样复跑一次再查代码，CI 侧同一档最多重试 3 次、次数进 run summary。
 CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
 与零告警也各有一道闸。
 

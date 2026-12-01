@@ -4,7 +4,8 @@
 // 惯用形与 live_extra 同一条：测量段 try 出 String outcome，还原/清扫无条件在 try 外
 // 跑（失败也先还原再判红），外层 catch 一律 err.to_string()。跨桶族（日志/复制/版本
 // 控制）的目标桶运行期自命名、测完即删。账户级前置不满足的族按 #4 分档口径记 NA
-// ——CI 的 SKIP 红线只盯读侧缺凭据那条，NA 行是"前置不满足、按口径不跑"。
+// ——缺 OSS_WRITE_BUCKET 时打与读侧同一枚 SKIP 哨兵串（CI 红线盯它）；NA 行是
+// "前置不满足、按口径不跑"，不进红线。
 
 ///|
 fn write_env() -> (String, String, String, String)? {
@@ -35,7 +36,7 @@ fn write_env() -> (String, String, String, String)? {
 ///|
 fn write_skip_note() -> Unit {
   println(
-    "SKIP bucket-write leg: OSS_WRITE_BUCKET not supplied (CI preflight requires it)",
+    "SKIP IS NOT A PASS: bucket-write leg skipped, OSS_WRITE_BUCKET not supplied (CI preflight requires it)",
   )
 }
 

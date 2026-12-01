@@ -109,14 +109,18 @@ jobs:
           run_live wasm wasm-test.txt
           run_live native native-test.txt
           # 这条仓没有"允许 SKIP"的 live 腿：出现 SKIP 就是 secret 或网络掉了。
-          if grep -q "SKIP IS NOT A PASS" wasm-test.txt; then
+          # 两档输出都查：native 档缺哨兵曾经是盲区，wasm 绿不代表 native 的腿真跑到。
+          if grep -q "SKIP IS NOT A PASS" wasm-test.txt native-test.txt; then
             echo "::error::有 live 腿在 CI 里 SKIP 了，这不算绿" >&2
-            grep -n "SKIP IS NOT A PASS" wasm-test.txt | head -3
+            grep -n "SKIP IS NOT A PASS" wasm-test.txt native-test.txt | head -3
             exit 1
           fi
-          # 三条承重读数打出来，让人一眼看出真端点真被打到（不含任何凭据）：
-          # 列桶条数、ACL 那一族的服务端结论、分片完成后的 ETag 形状。
-          grep -E "list_buckets ok:|put_object_acl\(|complete etag=" wasm-test.txt | head -6
+          # 承重读数打出来，让人一眼看出真端点真被打到（不含任何凭据）：
+          # 列桶条数、ACL 那一族的服务端结论、分片完成后的 ETag 形状，
+          # 以及写侧 13 行 bucket-write <族> ok——哪族没跑到，日志里数得出来。
+          grep -E "list_buckets ok:|put_object_acl\(|complete etag=|bucket-write .* ok" \
+            wasm-test.txt | head -8
+          echo "bucket-write ok 行数=$(grep -c 'bucket-write .* ok' wasm-test.txt || true)"
 
       - name: README snippet check
         run: |

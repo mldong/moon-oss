@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.21.0`
-> 当前公开面：85 个 `Client::` 方法（0.21.0，2026-12-01 现读）
+> 本仓版本：`mldong/moon-oss@0.21.1`
+> 当前公开面：85 个 `Client::` 方法（0.21.1，2026-12-01 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -95,6 +95,7 @@
 2. 三族写侧的账户级前置：清单需 RAM 角色 ARN、自定义域需 CNAME 的 TXT 归属校验、资源组需可用资源组 ID；
    前置补齐后把 OSS-BKT-017/018/019 从「部分真桶」抬到写侧闭环。
 3. 细粒度 ACL grant 面按 Go/Java 基线复核（§3 现记「待复核」）。
-4. 工装（待拍）：CI 的 SKIP 哨兵只 grep wasm 档的 `live_test`／`live_extra_test`，写侧档与 native 档未纳哨兵，
-   条数断言本身不能证明真端点腿跑过。
+4. 工具链工装：已随 0.21.1 收口——CI 的 SKIP 哨兵改查 wasm／native 两档输出，写侧缺
+   `OSS_WRITE_BUCKET` 也打同一枚哨兵串，承重读数并入 13 行 `bucket-write <族> ok`；
+   README 补错误四臂接法、写桶变量、复跑提示与示例工作目录前提。
 5. 明确不做：LiveChannel、Vectors／Tables／AI VibeFlow 属独立产品线，不计入存储 SDK。
