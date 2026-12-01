@@ -23,11 +23,11 @@
 | OSS-PRE-001 | 预签名 | 查询串 V4 签名（GET/PUT） | `presigned_get_url` `presigned_put_url` | P0 | 真桶已验证 | `oss/live_test.mbt`（2026-10-22 真桶绿） |
 | OSS-ACL-001 | 对象 ACL | GetObjectACL / PutObjectACL | `get_object_acl` `put_object_acl` | P0 | 真桶已验证 | `oss/live_test.mbt`（2026-10-22 真桶绿）；canned 三档 |
 | OSS-BKT-001 | 服务级列举 | ListBuckets | `list_buckets` | P1 | 真桶已验证 | `oss/live_test.mbt`（2026-10-22 真桶绿） |
-| OSS-BKT-002 | 桶基础 | PutBucket / DeleteBucket / HeadBucket | `create_bucket` `delete_bucket` `bucket_exists` | P1 | 已实现 | `oss/bucket_admin_wbtest.mbt`；`bucket_exists` 2026-10-22 真桶绿；建/删桶不跑真桶 |
-| OSS-BKT-003 | 桶 ACL | GetBucketACL / PutBucketACL | `get_bucket_acl` `put_bucket_acl` | P1 | 已实现 | `oss/acl_ops.mbt` 复用对象 ACL 解析；GET 2026-10-22 真桶绿，PUT 未跑 |
-| OSS-BKT-005 | 版本控制 | GetBucketVersioning / PutBucketVersioning | `get_bucket_versioning` `put_bucket_versioning` | P1 | 已实现 | `oss/versioning_ops_wbtest.mbt`；GET 2026-10-22 真桶绿，PUT 未跑 |
+| OSS-BKT-002 | 桶基础 | PutBucket / DeleteBucket / HeadBucket | `create_bucket` `delete_bucket` `bucket_exists` | P1 | 真桶已验证 | `bucket_exists` 2026-10-22 真桶绿；建/删桶 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）：自命名桶整个生命周期） |
+| OSS-BKT-003 | 桶 ACL | GetBucketACL / PutBucketACL | `get_bucket_acl` `put_bucket_acl` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）；公共档被账户级 Block Public Access 拒，闭环用同值写读环，对象 ACL 腿同款处置） |
+| OSS-BKT-005 | 版本控制 | GetBucketVersioning / PutBucketVersioning | `get_bucket_versioning` `put_bucket_versioning` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）：自建桶 Enabled 写读，随桶删除还原——版本控制无关闭档，不碰共享桶） |
 | OSS-OBJ-012 | 归档解冻 | RestoreObject | `restore_object` | P1 | 已实现 | `oss/restore_ops_wbtest.mbt`；真桶待补（需归档对象） |
-| OSS-BKT-004 | CORS | Get/Put/DeleteBucketCORS | `get_bucket_cors` `put_bucket_cors` `delete_bucket_cors` | P1 | 已实现 | `oss/cors_ops_wbtest.mbt`；GET 2026-10-22 真桶绿（无配置回空），PUT/DELETE 未跑 |
+| OSS-BKT-004 | CORS | Get/Put/DeleteBucketCORS | `get_bucket_cors` `put_bucket_cors` `delete_bucket_cors` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿（无配置回空）；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
 
 ## 2. 缺口台账
 
@@ -45,20 +45,20 @@
 | OSS-OBJ-009 | 追加写（AppendObject） | `append_object` | P1 | 真桶已验证 | `oss/append_ops_wbtest.mbt`、`oss/live_extra_test.mbt`（2026-10-22） |
 | OSS-OBJ-010 | 软链接（Put/GetSymlink） | `put_symlink` `get_symlink` | P1 | 真桶已验证 | `oss/symlink_ops_wbtest.mbt`、`oss/live_extra_test.mbt`（2026-10-22 建链读目标、经链接取回正文） |
 | OSS-OBJ-011 | 对象内查询（SelectObject） | `select_object_csv` `select_object_csv_records` `select_object_json` `select_object_json_records` `select_records` `select_decode` `select_verify_crc` | P1 | 已实现 | 2026-12-01 真桶绿：CSV 与 JSON（LINES）真解出 Records、`enable_payload_crc` 逐帧校验通过。解码器按官方帧协议（Version/Frame-Type/Payload-Length/Header-Checksum/Payload/Payload-Checksum，Data=8388609、Continuous=8388612、End=8388613）；`OutputRawData=false` 显式钉帧模式——真桶实测不指定时服务端直接回裸数据（旧版"已解出 Records"实为裸数据误读，本轮拆穿并修）；`Options`（跳行容忍度）可选下发；压缩官方枚举仅 None|GZIP（BZIP2 不在 SelectObject 枚举里） |
-| OSS-BKT-006 | 桶标签（Get/Put/DeleteBucketTagging） | `get_bucket_tagging` `put_bucket_tagging` `delete_bucket_tagging` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
-| OSS-BKT-007 | 桶日志（Get/Put/DeleteBucketLogging） | `get_bucket_logging` `put_bucket_logging` `delete_bucket_logging` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
-| OSS-BKT-008 | 生命周期（Get/Put/DeleteBucketLifecycle） | `get_bucket_lifecycle` `put_bucket_lifecycle` `delete_bucket_lifecycle` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（1 条规则）；写只落离线件 |
-| OSS-BKT-015 | 防盗链（Referer） | `get_bucket_referer` `put_bucket_referer` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（白名单 0 条）；写入未跑 |
-| OSS-BKT-013 | 网站托管（Get/Put/DeleteBucketWebsite） | `get_bucket_website` `put_bucket_website` `delete_bucket_website` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
-| OSS-BKT-009 | 复制（Get/Put/DeleteBucketReplication） | `get_bucket_replication` `put_bucket_replication` `delete_bucket_replication` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（未配置回 None）；写只落离线件 |
-| OSS-BKT-017 | 清单（Inventory 四件） | `put_bucket_inventory` `get_bucket_inventory` `delete_bucket_inventory` `list_bucket_inventories` | P1 | 部分真桶 | 真桶 list 空表 404 落空数组、缺失 id 回 None；写只落离线件 |
-| OSS-BKT-014 | 服务端加密（Get/Put/DeleteBucketEncryption） | `get_bucket_encryption` `put_bucket_encryption` `delete_bucket_encryption` | P1 | 已实现 | GET 2026-10-22 真桶绿；PUT/DELETE 未跑 |
-| OSS-BKT-010 | 桶策略（Get/Put/DeleteBucketPolicy） | `get_bucket_policy` `put_bucket_policy` `delete_bucket_policy` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（未配置回 None）；写只落离线件 |
+| OSS-BKT-006 | 桶标签（Get/Put/DeleteBucketTagging） | `get_bucket_tagging` `put_bucket_tagging` `delete_bucket_tagging` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
+| OSS-BKT-007 | 桶日志（Get/Put/DeleteBucketLogging） | `get_bucket_logging` `put_bucket_logging` `delete_bucket_logging` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）：自建目标桶，测完即删） |
+| OSS-BKT-008 | 生命周期（Get/Put/DeleteBucketLifecycle） | `get_bucket_lifecycle` `put_bucket_lifecycle` `delete_bucket_lifecycle` | P1 | 真桶已验证 | 读 2026-10-22 真桶绿（1 条规则）；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
+| OSS-BKT-015 | 防盗链（Referer） | `get_bucket_referer` `put_bucket_referer` | P1 | 真桶已验证 | 读 2026-10-22 真桶绿（白名单 0 条）；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
+| OSS-BKT-013 | 网站托管（Get/Put/DeleteBucketWebsite） | `get_bucket_website` `put_bucket_website` `delete_bucket_website` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）；桶配置连写会撞 409 冷却，腿内带 cooldown 重试） |
+| OSS-BKT-009 | 复制（Get/Put/DeleteBucketReplication） | `get_bucket_replication` `put_bucket_replication` `delete_bucket_replication` | P1 | 真桶已验证 | 读 2026-10-22 真桶绿（未配置回 None）；写删 2026-12-01 真桶绿并拆穿两处协议形状——put 需 `PrefixSet` 包裹＋小写枚举（裸 `Prefix` 回 400 MalformedXML）、delete 需 `ReplicationRules` 根（`ReplicationConfiguration` 根回 400）；put 后 starting、删后 closing 是异步过渡态 |
+| OSS-BKT-017 | 清单（Inventory 四件） | `put_bucket_inventory` `get_bucket_inventory` `delete_bucket_inventory` `list_bucket_inventories` | P1 | 部分真桶 | 真桶 list 空表 404 落空数组、缺失 id 回 None（2026-10-22）；写记 NA（PutBucketInventory 需 RAM 角色 ARN，见写侧档分档说明） |
+| OSS-BKT-014 | 服务端加密（Get/Put/DeleteBucketEncryption） | `get_bucket_encryption` `put_bucket_encryption` `delete_bucket_encryption` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写读还原 2026-12-01 真桶绿并拆穿根元素——OSS 用 `ServerSideEncryptionRule`（S3 形两种根都回 400 MalformedXML） |
+| OSS-BKT-010 | 桶策略（Get/Put/DeleteBucketPolicy） | `get_bucket_policy` `put_bucket_policy` `delete_bucket_policy` | P1 | 真桶已验证 | 读 2026-10-22 真桶绿（未配置回 None）；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）；公共放行策略被账户级 Block Public Access 拒，闭环用 Deny 语句） |
 | OSS-BKT-016 | 对象锁（Object Lock） | — | P1 | 不纳入 | 官方 Go V2 基线无 Object Lock API（走 WORM 另一族） |
-| OSS-BKT-011 | 传输加速（Get/PutBucketTransferAcceleration） | `get_bucket_transfer_acceleration` `put_bucket_transfer_acceleration` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（未配置回 None）；写只落离线件 |
-| OSS-BKT-018 | 自定义域（List/Put/DeleteCname） | `list_bucket_cnames` `put_bucket_cname` `delete_bucket_cname` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（1 条 CNAME）；写只落离线件 |
-| OSS-BKT-019 | 资源组（Get/PutBucketResourceGroup） | `get_bucket_resource_group` `put_bucket_resource_group` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（rg-acfmw…）；写只落离线件 |
-| OSS-BKT-012 | 区域/桶信息/请求者付费（Location/Info/RequestPayment） | `get_bucket_location` `get_bucket_info` `get_bucket_request_payment` `put_bucket_request_payment` | P1 | 部分真桶 | 三项读 2026-10-22 真桶绿（location/region=oss-cn-zhangjiakou、payer=BucketOwner）；写只落离线件 |
+| OSS-BKT-011 | 传输加速（Get/PutBucketTransferAcceleration） | `get_bucket_transfer_acceleration` `put_bucket_transfer_acceleration` | P1 | 真桶已验证 | 读 2026-10-22 真桶绿（未配置回 None）；写读还原 2026-12-01 真桶绿（disabled 档写读，不开加速不烧钱） |
+| OSS-BKT-018 | 自定义域（List/Put/DeleteCname） | `list_bucket_cnames` `put_bucket_cname` `delete_bucket_cname` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（1 条 CNAME）；写记 NA（需域名 TXT 归属校验，无法在 CI 自动完成，见写侧档分档说明） |
+| OSS-BKT-019 | 资源组（Get/PutBucketResourceGroup） | `get_bucket_resource_group` `put_bucket_resource_group` | P1 | 部分真桶 | 读 2026-10-22 真桶绿（rg-acfmw…）＋2026-12-01 只读探针真桶绿；写记 NA（需资源组 ID，见写侧档分档说明） |
+| OSS-BKT-012 | 区域/桶信息/请求者付费（Location/Info/RequestPayment） | `get_bucket_location` `get_bucket_info` `get_bucket_request_payment` `put_bucket_request_payment` | P1 | 真桶已验证 | 三项读 2026-10-22 真桶绿（location/region=oss-cn-zhangjiakou、payer=BucketOwner）；请求者付费写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
 | OSS-BKT-020 | QoS | — | P1 | 不纳入 | 官方 Go V2 基线无 QoS 方法 |
 
 ### P2 · 便利/安全层

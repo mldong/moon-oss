@@ -35,8 +35,8 @@ jobs:
     env:
       # 10-22 夜从 24 抬到 78：批删/标签/分片复制列举/PostObject V1/条件/自动 MD5/CRC64/
       # 存储类/桶 CRUD/ACL/版本/CORS/归档解冻/桶标签/桶日志/网站托管/桶加密/追加写/生命周期/防盗链/软链接的离线件与六条 live 腿。
-      # 12-01 从 102 抬到 115：请求层重试（RetryPolicy/with_retry 桩测 12 条 + 真桶冒烟 1 条）；再抬到 129：SelectObject 官方帧协议解码器、CRC 校验、JSON 档与参数归一（离线 15 条 + 真桶 CSV/JSON 两条）；再抬到 141：图片处理 image 包（钉形与非法分支 9 条、入口桩测 3 条、真桶 resize+webp 1 条）。
-      EXPECTED_TESTS: "141"
+      # 12-01 从 102 抬到 115：请求层重试（RetryPolicy/with_retry 桩测 12 条 + 真桶冒烟 1 条）；再抬到 129：SelectObject 官方帧协议解码器、CRC 校验、JSON 档与参数归一（离线 15 条 + 真桶 CSV/JSON 两条）；再抬到 141：图片处理 image 包（钉形与非法分支 9 条、入口桩测 3 条、真桶 resize+webp 1 条）；再抬到 155：桶配置写侧真桶档（Issues #4，11 族写读还原 + 建删桶/版本控制 + 跨桶复制 + 账户级 NA 说明，14 条）；再抬到 156：复制删除文档钉形。
+      EXPECTED_TESTS: "156"
     steps:
       - uses: actions/checkout@v4
 
@@ -56,10 +56,12 @@ jobs:
           OSS_SK: ${{ secrets.OSS_SK }}
           OSS_BUCKET: ${{ secrets.OSS_BUCKET }}
           OSS_REGION: ${{ secrets.OSS_REGION }}
+          OSS_WRITE_BUCKET: ${{ secrets.OSS_WRITE_BUCKET }}
         run: |
           missing=0
           for pair in "OSS_AK:${#OSS_AK}" "OSS_SK:${#OSS_SK}" \
-                      "OSS_BUCKET:${#OSS_BUCKET}" "OSS_REGION:${#OSS_REGION}"; do
+                      "OSS_BUCKET:${#OSS_BUCKET}" "OSS_REGION:${#OSS_REGION}" \
+                      "OSS_WRITE_BUCKET:${#OSS_WRITE_BUCKET}"; do
             name=${pair%%:*}; len=${pair##*:}
             if [ "$len" = "0" ]; then
               echo "::error::$name 没到位——缺它这条腿只会 SKIP，那不是绿"
@@ -84,6 +86,7 @@ jobs:
           OSS_SK: ${{ secrets.OSS_SK }}
           OSS_BUCKET: ${{ secrets.OSS_BUCKET }}
           OSS_REGION: ${{ secrets.OSS_REGION }}
+          OSS_WRITE_BUCKET: ${{ secrets.OSS_WRITE_BUCKET }}
         run: |
           # 为什么整档允许重试（最多 3 次）：本机带凭据实测——打公网 OSS 的 live 腿会间歇红在
           # `oss network: timeout`，位置不固定，而同批用例复跑是绿的 ⇒ 公网间歇，不是代码。

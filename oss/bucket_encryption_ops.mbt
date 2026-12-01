@@ -53,7 +53,9 @@ pub async fn Client::delete_bucket_encryption(
 
 ///|
 fn encryption_document(algorithm : String) -> String {
-  "<ServerSideEncryptionConfiguration><Rule><ApplyServerSideEncryptionByDefault><SSEAlgorithm>" +
+  // OSS 的请求根元素是 `ServerSideEncryptionRule`（不是 S3 的 ServerSideEncryption
+  // Configuration；2026-12-01 真桶两轮实测：两种 S3 形根都回 400 MalformedXML）。
+  "<ServerSideEncryptionRule><ApplyServerSideEncryptionByDefault><SSEAlgorithm>" +
   xml_escape(algorithm) +
-  "</SSEAlgorithm></ApplyServerSideEncryptionByDefault></Rule></ServerSideEncryptionConfiguration>"
+  "</SSEAlgorithm></ApplyServerSideEncryptionByDefault></ServerSideEncryptionRule>"
 }

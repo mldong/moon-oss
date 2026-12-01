@@ -41,7 +41,14 @@ fn extra_build(
     env.2,
     credentials,
   )
-  @oss.Client::new(config, @transport.AsyncHttpTransport::new())
+  let client = @oss.Client::new(config, @transport.AsyncHttpTransport::new())
+  // 与 live_test 的 build 同款：公网间歇 timeout 在腿内消化（传输层 3 次＋退避抖动）
+  client.with_retry(@oss.RetryPolicy::{
+    max_attempts: 3,
+    base_delay_ms: 500,
+    max_delay_ms: 5000,
+    jitter: true,
+  })
 }
 
 ///|

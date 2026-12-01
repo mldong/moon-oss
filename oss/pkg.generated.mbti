@@ -95,7 +95,7 @@ pub async fn Client::delete_bucket_inventory(Self, String, String) -> Unit raise
 pub async fn Client::delete_bucket_lifecycle(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_logging(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_policy(Self, String) -> Unit raise @error.OssError
-pub async fn Client::delete_bucket_replication(Self, String) -> Unit raise @error.OssError
+pub async fn Client::delete_bucket_replication(Self, String, Array[String]) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_tagging(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_website(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_object(Self, String, String, if_match? : String) -> Unit raise @error.OssError

@@ -50,7 +50,15 @@ fn build(
   let credentials = @auth.Credentials::new(ak, sk)
   let config = @config.Config::new(endpoint_of(region), region, credentials)
   let transport : &@transport.Transport = @transport.AsyncHttpTransport::new()
-  @oss.Client::new(config, transport)
+  let client = @oss.Client::new(config, transport)
+  // live 腿吃自己的狗粮：公网间歇 timeout 不固定落在哪条腿上（2026-12-01 三连跑
+  // 三条不同腿轮换红），传输层 3 次＋退避抖动把它消化在腿内，整档重试兜底还在
+  client.with_retry(@oss.RetryPolicy::{
+    max_attempts: 3,
+    base_delay_ms: 500,
+    max_delay_ms: 5000,
+    jitter: true,
+  })
 }
 
 ///|

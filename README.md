@@ -144,9 +144,9 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 表单上传 | `post_object`（V4 默认，V1 兼容） | 已实现 |
 | 软链接 | `put_symlink` `get_symlink` | 已实现 |
 | 对象内查询（CSV / JSON） | `select_object_csv` / `select_object_csv_records` / `select_object_json` / `select_object_json_records`（官方帧协议解码，可选逐帧 CRC 校验） | 已实现 |
-| 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 部分实现（建/删未跑真桶） |
+| 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 已实现 |
 | 桶配置读 | ACL／版本／CORS／标签／日志／网站／加密／生命周期／防盗链／策略／复制／清单／传输加速／自定义域／区域／桶信息／请求者付费／资源组 | 已实现 |
-| 桶配置写 | 上述九族的 `put_*` / `delete_*` | 部分实现（只有离线件） |
+| 桶配置写 | 上述各族 `put_*` / `delete_*`（写读还原真桶档，含跨桶复制与桶加密/复制两处协议形状修复） | 已实现（清单/自定义域/资源组三族写侧需账户级前置，真桶档记 NA） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
