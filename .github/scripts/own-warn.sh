@@ -8,9 +8,9 @@
 # 只剔除“依赖方是 moonbitlang/async*”这一种形状，本仓包自己的告警照常计数。
 #
 # 用法：
-#   bash scripts/own-warn.sh <日志文件>
-#   命令 2>&1 | bash scripts/own-warn.sh
-#   bash scripts/own-warn.sh --selftest    # 三条依赖告警 + 一条本仓告警 ⇒ 必须只剩 1
+#   bash .github/scripts/own-warn.sh <日志文件>
+#   命令 2>&1 | bash .github/scripts/own-warn.sh
+#   bash .github/scripts/own-warn.sh --selftest    # 三条依赖告警 + 一条本仓告警 ⇒ 必须只剩 1
 set -euo pipefail
 
 count_own() {

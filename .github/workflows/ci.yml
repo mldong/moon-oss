@@ -125,7 +125,7 @@ jobs:
       - name: README snippet check
         run: |
           export MOON_HOME="$HOME/.moon"
-          bash scripts/readme-check.sh
+          bash .github/scripts/readme-check.sh
 
       - name: Run example
         run: |
@@ -144,9 +144,9 @@ jobs:
       - name: Assert zero warnings
         run: |
           set -euo pipefail
-          bash scripts/own-warn.sh --selftest
+          bash .github/scripts/own-warn.sh --selftest
           moon check --target wasm --no-render 2>&1 | tee check.txt
-          [ "$(bash scripts/own-warn.sh check.txt)" = "0" ]
+          [ "$(bash .github/scripts/own-warn.sh check.txt)" = "0" ]
 
   publish:
     name: Publish mldong/moon-oss to mooncakes
@@ -203,14 +203,14 @@ jobs:
         run: bash .github/scripts/publish-if-absent.sh . mldong/moon-oss
 
       # 上传 200／版本可见／用户装得到是三件事，这一步只认第三件，而且只认 README 写的那条路：
-      # scripts/readme-package-check.sh 从 README 抽 `moon add` 清单、`moon.pkg` import 块与
+      # .github/scripts/readme-package-check.sh 从 README 抽 `moon add` 清单、`moon.pkg` import 块与
       # 最小用法代码块，空工程照抄真装真跑。安装清单少一件、别名对不上都会在这条红。
       # 发布后索引与制品的传播有尾（上传 200 ≠ 装得到），故整条重试 3 次；用了几次进 summary。
       - name: Consumer leg — follow README install steps against the just-published version
         run: |
           export MOON_HOME="$HOME/.moon"
           a=1
-          until bash scripts/readme-package-check.sh; do
+          until bash .github/scripts/readme-package-check.sh; do
             if [ "$a" -ge 3 ]; then
               echo "::error::连试 3 次都不能按 README 装到并跑通刚发上去的 mldong/moon-oss"
               exit 1

@@ -20,7 +20,13 @@ moon add moonbitlang/async
 `@transport` 或 `async` 相关的代码在 `moon check` 时会报 `package ... is not imported`。
 版本号不用手写，`moon add` 会从注册表解析。
 
-把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致）：
+这三条是给把 moon-oss 当**依赖**的消费工程用的；clone 本仓的开发者不用执行——依赖已写进
+本仓 `moon.mod`，`moon check` / `moon test` 会自动解析。在仓根跑 `moon add mldong/moon-oss`
+反而会悄悄给自己添一条自引用 import。
+
+把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致。末行
+`moonbitlang/async` 只在写 `async test` 或起 async 入口时需要——`Client` 上的操作方法都是
+async 的）：
 
 ```moonbit
 import {
@@ -29,14 +35,17 @@ import {
   "mldong/moon-oss/config" @ossconfig,
   "mldong/moon-oss/error" @osserror,
   "mldong/moon-hutool/http" @transport,
+  "moonbitlang/async",
 }
 
 supported_targets = "wasm+native"
 ```
 
 装完先跑一遍 `moon check --target wasm`：它照你 `moon.pkg` 里那份 import 真解析一次。
-本库随当前最新工具链验证；浏览器与移动端用 `wasm` 档，服务端用 `native` 档
-（Windows 的 native 档需要 MSVC，CI 在 ubuntu 上两档都跑）。
+本库随当前最新工具链验证；浏览器与移动端用 `wasm` 档，服务端用 `native` 档。
+native 档要系统 C 编译器，工具链按 cc/gcc/clang 找，一台都没有时报
+`no system C compiler found`；Windows 上塞 MinGW 的 gcc 会被上游异步运行时以 `#error` 拒，
+MSVC 本机未验——native 的权威读数在 CI，ubuntu 上两档都跑。
 
 ## 最小用法
 
@@ -81,6 +90,24 @@ test "错误出口：每个公开方法都 raise OssError，四臂分得清" {
   }
   assert_eq(outcome, "oss bad-param: access key is empty")
 }
+
+async test "Client 的调用形状：坏参数在本地就被拒，请求不会发出去" {
+  let credentials = @ossauth.Credentials::new("ak-example", "sk-example")
+  let config = @ossconfig.Config::new(
+    "https://oss-cn-zhangjiakou.aliyuncs.com",
+    "cn-zhangjiakou",
+    credentials,
+  )
+  let client = @sdk.Client::new(config, @transport.AsyncHttpTransport::new())
+  let outcome = try {
+    let _ = client.delete_bucket("")
+    "sent"
+  } catch {
+    @osserror.OssError::BadParam(msg) => "local reject: " + msg
+    err => err.text()
+  }
+  assert_eq(outcome, "local reject: delete_bucket needs a bucket name")
+}
 ```
 
 时钟是入参而不是内部取 `now()`：这样"请求→签名"整条链能被钉成一份可复现的样本，
@@ -92,6 +119,10 @@ test "错误出口：每个公开方法都 raise OssError，四臂分得清" {
 `Network`（没连上）、`BadResponse`（2xx 但回包缺必需字段）、`Service`（服务端拒绝，带
 status／`Code`／message／`x-oss-request-id`）。`text()` 把它拼成一行不含凭据的读数；
 要按臂分别处理就在 `catch` 里按构造器匹配（上例 `err` 的类型就是 `@osserror.OssError`）。
+
+`Client` 上的操作方法都是 async 的，调用形状就是上面第三段：参数不合法在本地就被
+`BadParam` 拒、不发请求。公开方法全集的完整签名以包内 `oss/pkg.generated.mbti` 为准
+（随包发布，装好后就在 `.mooncakes/mldong/moon-oss/oss/` 下）。
 
 ## 可运行示例
 
@@ -114,12 +145,16 @@ moon test --target wasm
 ```
 
 用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`、
-`OSS_WRITE_BUCKET` 五个环境变量（最后一件是桶配置写侧专用的测试桶，与读侧的对象桶分开）；
+`OSS_WRITE_BUCKET` 五个环境变量（最后一件是桶配置写侧专用的测试桶，与读侧的对象桶分开）。
+这五个值都来自你自己的阿里云账号——开通 OSS、建桶、生成 AK/SK 见
+<https://help.aliyun.com/zh/oss/>；写侧桶建议单独建一个，别与读侧对象混用。
 缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红。
 真桶腿打的是公网端点，首跑可能间歇红在 `oss network: timeout`（位置不固定，复跑即绿是常态）；
 本地跑红了先原样复跑一次再查代码，CI 侧同一档最多重试 3 次、次数进 run summary。
 CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
-与零告警也各有一道闸。
+与零告警也各有一道闸。只装了包、没 clone 仓的消费工程，也可以进
+`.mooncakes/mldong/moon-oss/` 目录跑同一条 `moon test --target wasm`，验证装到的这一代
+（离线档不需要凭据）。
 
 ## 寻址风格没有开关
 
@@ -225,8 +260,10 @@ test "图片处理参数与预签名：构造器拼串，x-oss-process 进签名
 
 ## 许可与参考来源
 
-Apache-2.0（见 [LICENSE](LICENSE)）。参考对象是阿里云 OSS 官方 API 参考；参考实现基线取官方
-Go SDK `aliyun/alibabacloud-oss-go-sdk-v2`（Apache-2.0），并交叉核对 Java SDK。操作命名、参数
+Apache-2.0（见 [LICENSE](LICENSE)）。仓库：<https://github.com/mldong/moon-oss>。
+参考对象是阿里云 OSS 官方 API 参考（<https://help.aliyun.com/zh/oss/developer-reference/>）；
+参考实现基线取官方 Go SDK `aliyun/alibabacloud-oss-go-sdk-v2`（Apache-2.0，
+<https://github.com/aliyun/alibabacloud-oss-go-sdk-v2>），并交叉核对 Java SDK。操作命名、参数
 形状与行为口径按官方文档与参考实现确定，协议细节以真桶实测为准；代码全部为 MoonBit 原创，
 未移植或翻译任何第三方源码。依赖只有官方异步运行时 `moonbitlang/async` 与自维护工具库
 `mldong/moon-hutool`（Apache-2.0）。

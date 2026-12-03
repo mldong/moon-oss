@@ -7,7 +7,7 @@
 # 通过 = 零警告 + failed: 0。警告不许豁免：抽出来的代码是真代码，报警告就是真问题。
 set -euo pipefail
 : "${MOON_HOME:?需要先 export MOON_HOME}"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 REPO=$(pwd -W 2>/dev/null || pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/moonoss-readme-check.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
@@ -92,7 +92,7 @@ PY
 cd "$WORK"
 log=$(moon test --target wasm -j 1 ./readme_check 2>&1) || true
 printf '%s\n' "$log" | tail -5
-if [ "$(printf '%s\n' "$log" | bash "$REPO/scripts/own-warn.sh")" != "0" ]; then
+if [ "$(printf '%s\n' "$log" | bash "$REPO/.github/scripts/own-warn.sh")" != "0" ]; then
   printf '%s\n' "$log" | grep -B2 -A 8 "Warning" | head -40
   echo "README CHECK FAIL: 抽出来的代码有本仓警告（零警告口径下这是错误）" >&2
   exit 1

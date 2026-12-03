@@ -7,7 +7,7 @@
 # 安装清单少一件、别名对不上、代码块引用了没装的包，都会在这里红。
 set -euo pipefail
 : "${MOON_HOME:?需要先 export MOON_HOME}"
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 REPO=$(pwd -W 2>/dev/null || pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/moonoss-pkg-check.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
