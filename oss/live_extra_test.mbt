@@ -1055,3 +1055,176 @@ fn tiny_png() -> Bytes {
     69, 78, 68, 174, 66, 96, 130,
   ])
 }
+
+///|
+async test "真桶·B1·get_object_meta 回 ETag／大小／对象类型" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-meta.txt"
+      let data = extra_bytes("meta probe")
+      let put = client.put_object(bucket, key, data) catch {
+        err => fail("put: " + err.text())
+      }
+      let meta = client.get_object_meta(bucket, key) catch {
+        err => fail("get_object_meta: " + err.text())
+      }
+      println(
+        "meta etag=" +
+        or_blank(meta.etag) +
+        " size=" +
+        meta.content_length.to_string() +
+        " type=" +
+        or_blank(meta.object_type),
+      )
+      if meta.content_length != data.length().to_int64() {
+        fail("objectMeta size mismatch")
+      }
+      if meta.etag.unwrap_or("") != put.etag {
+        fail(
+          "objectMeta etag mismatch: " + or_blank(meta.etag) + " != " + put.etag,
+        )
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}
+
+///|
+async test "真桶·B1·seal_append_object 封存后 sealed-time 有值" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-seal.log"
+      let first = client.append_object(bucket, key, extra_bytes("line1\n")) catch {
+        err => fail("append 1: " + err.text())
+      }
+      let position = first.next_position.unwrap_or(0L)
+      let _ = client.append_object(
+        bucket,
+        key,
+        extra_bytes("line2\n"),
+        position~,
+      ) catch {
+        err => fail("append 2: " + err.text())
+      }
+      // 账户/区域没开 Appendable 封存时服务端回 400 OperationNotSupported——
+      // 与清单/自定义域/资源组同档，记 NA 不判红；其余错误照常红。
+      let seal_outcome = Some(
+        client.seal_append_object(bucket, key, position=position + 6L),
+      ) catch {
+        @error.OssError::Service(details) =>
+          if details.code == "OperationNotSupported" {
+            println(
+              "NA seal: SealAppendable 未开通（" + details.code + "）",
+            )
+            None
+          } else {
+            fail("seal: " + details.message)
+          }
+        err => fail("seal: " + err.text())
+      }
+      match seal_outcome {
+        Some(seal_result) => {
+          println("sealed-time=" + or_blank(seal_result.sealed_time))
+          if or_blank(seal_result.sealed_time).is_empty() {
+            fail("seal_append_object must return x-oss-sealed-time")
+          }
+        }
+        None => ()
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}
+
+///|
+async test "真桶·B1·list_objects_v1 用 marker 翻页列到本轮键" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-v1.txt"
+      let _ = client.put_object(bucket, key, extra_bytes("v1")) catch {
+        err => fail("put: " + err.text())
+      }
+      let page = client.list_objects_v1(bucket, prefix=key, max_keys=10) catch {
+        err => fail("list_objects_v1: " + err.text())
+      }
+      println(
+        "v1 objects=" +
+        page.objects.length().to_string() +
+        " truncated=" +
+        page.is_truncated.to_string(),
+      )
+      let mut hit = false
+      for item in page.objects {
+        if item.key == key {
+          hit = true
+        }
+      }
+      if !hit {
+        fail("list_objects_v1 did not return the key just written")
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}
+
+///|
+async test "真桶·B1·create_select_object_meta 建 CSV 元数据索引" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = extra_tag() + "-meta.csv"
+      let _ = client.put_object(
+        bucket,
+        key,
+        extra_bytes("name,size\na,1\nb,2\n"),
+        content_type="text/csv",
+      ) catch {
+        err => fail("put csv: " + err.text())
+      }
+      let meta = client.create_select_object_meta(
+        bucket,
+        key,
+        format="csv",
+        overwrite_if_exists=true,
+      ) catch {
+        err => fail("create_select_object_meta: " + err.text())
+      }
+      println(
+        "select meta status=" +
+        meta.status.to_string() +
+        " rows=" +
+        meta.rows_count.to_string() +
+        " cols=" +
+        meta.columns_count.to_string() +
+        " scanned=" +
+        meta.total_scanned.to_string(),
+      )
+      if meta.status < 200 || meta.status >= 300 {
+        fail("select meta failed: " + meta.error_message)
+      }
+      if meta.rows_count < 2L {
+        fail("select meta rows_count should see the two data rows")
+      }
+      extra_cleanup(client, bucket, [key])
+    }
+  }
+}

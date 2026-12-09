@@ -142,6 +142,7 @@ fn method_of(verb : String) -> @transport.Method raise @error.OssError {
     "PUT" => @transport.Method::Put
     "POST" => @transport.Method::Post
     "DELETE" => @transport.Method::Delete
+    "OPTIONS" => @transport.Method::Options
     _ => raise @error.BadParam("unsupported verb: " + verb)
   }
 }

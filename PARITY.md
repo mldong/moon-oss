@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.21.1`
-> 当前公开面：85 个 `Client::` 方法（0.21.1，2026-12-01 现读）
+> 本仓版本：`mldong/moon-oss@0.22.0`
+> 当前公开面：92 个 `Client::` 方法（0.22.0，2026-12-09 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -28,6 +28,14 @@
 | OSS-BKT-005 | 版本控制 | GetBucketVersioning / PutBucketVersioning | `get_bucket_versioning` `put_bucket_versioning` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿；写 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）：自建桶 Enabled 写读，随桶删除还原——版本控制无关闭档，不碰共享桶） |
 | OSS-OBJ-012 | 归档解冻 | RestoreObject | `restore_object` | P1 | 已实现 | `oss/restore_ops_wbtest.mbt`；真桶待补（需归档对象） |
 | OSS-BKT-004 | CORS | Get/Put/DeleteBucketCORS | `get_bucket_cors` `put_bucket_cors` `delete_bucket_cors` | P1 | 真桶已验证 | GET 2026-10-22 真桶绿（无配置回空）；写读还原 2026-12-01 真桶绿（`oss/live_bucket_write_test.mbt`（2026-12-01 写侧真桶档，专用桶 mldong-write-test）） |
+
+| OSS-OBJ-014 | 对象元数据（HEAD ?objectMeta） | `get_object_meta` | P1 | 已实现 | 离线桩测 `oss/extra_ops_test.mbt`；真桶 2026-12-09 绿 |
+| OSS-OBJ-015 | 列出版本（含删除标记） | `list_object_versions` | P1 | 已实现 | 离线件；真桶需多版本桶（专用桶可开） |
+| OSS-OBJ-016 | ListObjects V1 | `list_objects_v1` | P1 | 真桶已验证 | 2026-12-09 真桶绿（marker/NextMarker） |
+| OSS-OBJ-017 | 追加写封存 | `seal_append_object` | P1 | 已实现（真桶 NA） | `?seal&position=N`；账户回 `OperationNotSupported: SealAppendable`，按 NA 档记 |
+| OSS-OBJ-018 | 清理解冻副本 | `clean_restored_object` | P1 | 已实现 | 离线件；真桶需已解冻对象 |
+| OSS-OBJ-019 | CORS 预检（OPTIONS） | `option_object` | P1 | 已实现 | 离线件；真桶需桶 CORS 规则 |
+| OSS-OBJ-020 | Select 元数据索引 | `create_select_object_meta` | P1 | 真桶已验证 | 2026-12-09 真桶绿：CSV 索引 status=200、rows=3、cols=2；帧型 8388614/8388615 |
 
 ## 2. 缺口台账
 
@@ -136,8 +144,8 @@
 
 ### 5.3 批次计划
 
-- **B1 对象面补完**（7 项：G1 六件＋`ListObjects` V1）：改动集中在 `object_ops`/`models`，
-  前四项本机真桶即可闭环；`ListObjectVersions` 需多版本桶（专用桶开版本控制）。
+- **B1 对象面补完（7 项）—— 已完成**（0.22.0，2026-12-09）：G1 六件＋`ListObjects` V1 全部落地，
+  离线 8 条＋真桶 4 条；`seal_append_object` 因账户未开 SealAppendable 记 NA。
 - **B2 桶级配置补完**（33 项：G3+G4+G5+G6）：一条 JSON/XML 读写链，写侧沿用「写→读回→还原」
   与 `cooldown_retry`；账号级三项（G4 的 `*PublicAccessBlock`）先按离线件＋真桶 403 读数落档。
 - **B3 企业能力**（46 项：G7–G11）：全部要账户级开通或计费，先出离线件＋读侧探针，

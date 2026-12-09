@@ -301,6 +301,13 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 表单上传 | `post_object`（V4 默认，V1 兼容） | 已实现 |
 | 软链接 | `put_symlink` `get_symlink` | 已实现 |
 | 对象内查询（CSV / JSON） | `select_object_csv` / `select_object_csv_records` / `select_object_json` / `select_object_json_records`（官方帧协议解码，可选逐帧 CRC 校验） | 已实现 |
+| Select 元数据索引 | `create_select_object_meta`（`csv/meta`、`json/meta`，解 Meta 帧取行/列/切分数） | 已实现（真桶 CSV） |
+| 对象元数据（`HEAD ?objectMeta`） | `get_object_meta`（ETag／大小／可访问时间／版本号／CRC64／转储时间） | 已实现 |
+| 列出版本（含删除标记） | `list_object_versions`（`?versions`，键标记＋版本标记成对翻页） | 已实现（离线件；真桶需多版本桶） |
+| ListObjects V1 | `list_objects_v1`（`marker`／`NextMarker` 续页，与 V2 并存） | 已实现 |
+| 追加写封存 | `seal_append_object`（`?seal&position=N`，N 为期望对象长度） | 已实现（账户未开通 SealAppendable，真桶记 NA） |
+| 清理解冻副本 | `clean_restored_object`（`?cleanRestoredObject`） | 已实现（离线件；需已解冻对象） |
+| CORS 预检 | `option_object`（`OPTIONS` ＋ `Origin`／`Access-Control-Request-Method`） | 已实现（离线件；需桶 CORS 规则） |
 | 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 已实现 |
 | 桶配置读 | ACL／版本／CORS／标签／日志／网站／加密／生命周期／防盗链／策略／复制／清单／传输加速／自定义域／区域／桶信息／请求者付费／资源组 | 已实现 |
 | 桶配置写 | 上述各族 `put_*` / `delete_*`（写读还原真桶档，含跨桶复制与桶加密/复制两处协议形状修复） | 已实现（清单/自定义域/资源组三族写侧需账户级前置，真桶档记 NA） |

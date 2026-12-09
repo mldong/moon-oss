@@ -83,10 +83,12 @@ pub struct Client {
 pub async fn Client::abort_multipart_upload(Self, String, String, String) -> Unit raise @error.OssError
 pub async fn Client::append_object(Self, String, String, Bytes, position? : Int64, content_type? : String) -> AppendResult raise @error.OssError
 pub async fn Client::bucket_exists(Self, String) -> Bool raise @error.OssError
+pub async fn Client::clean_restored_object(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::complete_multipart_upload(Self, String, String, String, Array[(Int32, String)]) -> String raise @error.OssError
 pub async fn Client::copy_object(Self, String, String, String, String, metadata? : Array[(String, String)], storage_class? : String, forbid_overwrite? : Bool, copy_source_if_match? : String, copy_source_if_none_match? : String, copy_source_if_modified_since? : String, copy_source_if_unmodified_since? : String) -> CopyResult raise @error.OssError
 pub async fn Client::create_bucket(Self, String, acl? : String, storage_class? : String) -> Unit raise @error.OssError
 pub async fn Client::create_multipart_upload(Self, String, String, content_type? : String, metadata? : Array[(String, String)], storage_class? : String) -> String raise @error.OssError
+pub async fn Client::create_select_object_meta(Self, String, String, format? : String, record_delimiter? : String, field_delimiter? : String, quote_character? : String, json_type? : String, compression? : String, overwrite_if_exists? : Bool, enable_payload_crc? : Bool) -> SelectMeta raise @error.OssError
 pub async fn Client::delete_bucket(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_cname(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_cors(Self, String) -> Unit raise @error.OssError
@@ -120,6 +122,7 @@ pub async fn Client::get_bucket_versioning(Self, String) -> String? raise @error
 pub async fn Client::get_bucket_website(Self, String) -> WebsiteConfig? raise @error.OssError
 pub async fn Client::get_object(Self, String, String, range? : String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String, process? : String) -> ObjectData raise @error.OssError
 pub async fn Client::get_object_acl(Self, String, String) -> ObjectAcl raise @error.OssError
+pub async fn Client::get_object_meta(Self, String, String) -> ObjectMeta raise @error.OssError
 pub async fn Client::get_object_tagging(Self, String, String) -> ObjectTagging raise @error.OssError
 pub async fn Client::get_symlink(Self, String, String) -> SymlinkInfo raise @error.OssError
 pub async fn Client::list_all_objects(Self, String, prefix? : String, delimiter? : String, max_keys? : Int32, max_pages? : Int32) -> ObjectListing raise @error.OssError
@@ -127,10 +130,13 @@ pub async fn Client::list_bucket_cnames(Self, String) -> Array[CnameInfo] raise 
 pub async fn Client::list_bucket_inventories(Self, String) -> Array[InventoryConfig] raise @error.OssError
 pub async fn Client::list_buckets(Self) -> BucketListing raise @error.OssError
 pub async fn Client::list_multipart_uploads(Self, String, prefix? : String, delimiter? : String, max_uploads? : Int32, key_marker? : String, upload_id_marker? : String) -> MultipartUploadListing raise @error.OssError
+pub async fn Client::list_object_versions(Self, String, prefix? : String, delimiter? : String, key_marker? : String, version_id_marker? : String, max_keys? : Int32) -> VersionListing raise @error.OssError
 pub async fn Client::list_objects(Self, String, prefix? : String, delimiter? : String, max_keys? : Int32, continuation_token? : String?) -> ObjectListing raise @error.OssError
+pub async fn Client::list_objects_v1(Self, String, prefix? : String, delimiter? : String, max_keys? : Int32, marker? : String) -> ObjectListingV1 raise @error.OssError
 pub async fn Client::list_parts(Self, String, String, String, part_number_marker? : Int32) -> PartPage raise @error.OssError
 pub fn Client::new(@config.Config, &@http.Transport) -> Self
 pub async fn Client::object_crc64(Self, String, String) -> String? raise @error.OssError
+pub async fn Client::option_object(Self, String, String, String, String, request_headers? : String) -> CorsPreflight raise @error.OssError
 pub async fn Client::post_object(Self, String, String, Bytes, content_type? : String, metadata? : Array[(String, String)], acl? : String, storage_class? : String, expires_sec? : Int64, success_action_status? : Int32, filename? : String, signature_version? : String) -> PostObjectResult raise @error.OssError
 pub fn Client::presigned_get_url(Self, String, String, expires_sec? : Int64, process? : String) -> String raise @error.OssError
 pub fn Client::presigned_put_url(Self, String, String, expires_sec? : Int64, content_type? : String) -> String raise @error.OssError
@@ -157,6 +163,7 @@ pub async fn Client::put_object_acl(Self, String, String, String) -> Unit raise 
 pub async fn Client::put_object_tagging(Self, String, String, Array[ObjectTag]) -> Unit raise @error.OssError
 pub async fn Client::put_symlink(Self, String, String, String, forbid_overwrite? : Bool, storage_class? : String, acl? : String) -> Unit raise @error.OssError
 pub async fn Client::restore_object(Self, String, String, days? : Int32, tier? : String) -> Unit raise @error.OssError
+pub async fn Client::seal_append_object(Self, String, String, position~ : Int64) -> SealResult raise @error.OssError
 pub async fn Client::select_object_csv(Self, String, String, String, record_delimiter? : String, field_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
 pub async fn Client::select_object_csv_records(Self, String, String, String, record_delimiter? : String, field_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
 pub async fn Client::select_object_json(Self, String, String, String, json_type? : String, output? : String, output_record_delimiter? : String, compression? : String, enable_payload_crc? : Bool, skip_partial_data_record? : Bool?, max_skipped_records_allowed? : Int32?) -> Bytes raise @error.OssError
@@ -175,6 +182,14 @@ pub(all) struct CnameInfo {
 pub(all) struct CopyResult {
   etag : String
   body : String
+}
+
+pub(all) struct CorsPreflight {
+  allow_origin : String?
+  allow_methods : String?
+  allow_headers : String?
+  expose_headers : String?
+  max_age : Int64?
 }
 
 pub(all) struct CorsRule {
@@ -281,6 +296,27 @@ pub(all) struct ObjectListing {
   body : String
 }
 
+pub(all) struct ObjectListingV1 {
+  objects : Array[ObjectInfo]
+  common_prefixes : Array[String]
+  is_truncated : Bool
+  next_marker : String?
+  body : String
+}
+
+pub(all) struct ObjectMeta {
+  content_length : Int64
+  etag : String?
+  last_modified : String?
+  last_access_time : String?
+  version_id : String?
+  hash_crc64 : String?
+  transition_time : String?
+  object_type : String?
+  storage_class : String?
+  metadata : Array[(String, String)]
+}
+
 pub(all) struct ObjectStat {
   key : String
   etag : String?
@@ -299,6 +335,17 @@ pub(all) struct ObjectTag {
 pub(all) struct ObjectTagging {
   tags : Array[ObjectTag]
   body : String
+}
+
+pub(all) struct ObjectVersion {
+  key : String
+  version_id : String
+  is_latest : Bool
+  is_delete_marker : Bool
+  last_modified : String?
+  etag : String?
+  size : Int64
+  storage_class : String?
 }
 
 pub(all) struct PartInfo {
@@ -357,12 +404,26 @@ pub(all) struct RetryPolicy {
   jitter : Bool
 }
 
+pub(all) struct SealResult {
+  sealed_time : String?
+}
+
 pub(all) struct SelectDecoded {
   payload : Bytes
   progress_offset : Int64
   scanned_bytes : Int64
   end_status : Int32
   end_message : String
+}
+
+pub(all) struct SelectMeta {
+  total_scanned : Int64
+  status : Int32
+  splits_count : Int32
+  rows_count : Int64
+  columns_count : Int32
+  error_message : String
+  body : Bytes
 }
 
 pub(all) struct SymlinkInfo {
@@ -399,6 +460,16 @@ pub(all) struct TransferState {
 pub(all) struct UploadPartCopyResult {
   etag : String
   last_modified : String?
+  body : String
+}
+
+pub(all) struct VersionListing {
+  versions : Array[ObjectVersion]
+  is_truncated : Bool
+  next_key_marker : String?
+  next_version_id_marker : String?
+  key_marker : String
+  version_id_marker : String
   body : String
 }
 
