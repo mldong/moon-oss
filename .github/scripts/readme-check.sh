@@ -62,6 +62,9 @@ if not found:
 code = found.group(1)
 # 图片处理节（Issues #3）：有就一起抽出来真编译真跑——文档块不进门禁就会烂
 blocks = [code]
+objects = re.search(r"## 对象操作（离线可跑）.*?```moonbit\n(.*?)\n```", src, re.S)
+if objects:
+    blocks.append(objects.group(1))
 image = re.search(r"## 图片处理（x-oss-process）.*?```moonbit\n(.*?)\n```", src, re.S)
 if image:
     blocks.append(image.group(1))

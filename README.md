@@ -138,23 +138,122 @@ moon run --target wasm examples/hello
 它把一条请求钉成可复现的签名样本，依次打印 scope、Authorization、预签名查询串、
 桶的虚主机名与规范化资源路径。
 
+## 对象操作（离线可跑）
+
+传输层是注入的（`Client::new` 的第二个参数），所以对象面能在离线用例里跑完整一轮：下面这个桩
+只记下每条请求的方法与 URL，并按方法回一份最小应答。真请求的形状与此相同，只是把传输换成
+`@transport.AsyncHttpTransport::new()`、凭据换成自己的。
+
+```moonbit
+/// 桩：记请求、回最小应答。测试侧专用，不随包发布。
+struct StubBody {
+  data : Bytes
+  mut sent : Bool
+  mut closed : Bool
+}
+
+impl @transport.ResponseBody for StubBody with fn read(self, _max_bytes) {
+  if self.closed {
+    raise @transport.TransportError::InvalidResponse("closed stub body")
+  }
+  if self.sent {
+    return None
+  }
+  self.sent = true
+  Some(self.data)
+}
+
+impl @transport.ResponseBody for StubBody with fn close(self) {
+  self.closed = true
+}
+
+fn verb_text(verb : @transport.Method) -> String {
+  match verb {
+    Get => "GET"
+    Head => "HEAD"
+    Put => "PUT"
+    Post => "POST"
+    Delete => "DELETE"
+    Patch => "PATCH"
+    Options => "OPTIONS"
+  }
+}
+
+struct Stub {
+  sent : Array[String]
+}
+
+impl @transport.Transport for Stub with fn send(self, request) {
+  let verb = verb_text(request.http_method)
+  self.sent.push("\{verb} \{request.url}")
+  let (headers, data) = if verb == "GET" {
+    ([@transport.Header::{ name: "content-length", value: "5" }], @utf8.encode("hello"))
+  } else if verb == "PUT" {
+    ([@transport.Header::{ name: "etag", value: "\"stub-etag\"" }], @utf8.encode(""))
+  } else {
+    ([], @utf8.encode(""))
+  }
+  let body : &@transport.ResponseBody = StubBody::{
+    data,
+    sent: false,
+    closed: false,
+  }
+  { status: 200, headers, body }
+}
+
+async test "对象面：桶名进主机名、键进路径，方法名原样" {
+  let credentials = @ossauth.Credentials::new("ak-example", "sk-example")
+  let config = @ossconfig.Config::new(
+    "https://oss-cn-zhangjiakou.aliyuncs.com",
+    "cn-zhangjiakou",
+    credentials,
+  )
+  let stub = Stub::{ sent: [] }
+  let client = @sdk.Client::new(config, stub)
+  let put = client.put_object("demo", "note.txt", @utf8.encode("hello"))
+  assert_eq(put.etag, "\"stub-etag\"")
+  let got = client.get_object("demo", "note.txt")
+  assert_eq(got.body, @utf8.encode("hello"))
+  client.delete_object("demo", "note.txt")
+  assert_eq(stub.sent, [
+    "PUT https://demo.oss-cn-zhangjiakou.aliyuncs.com/note.txt",
+    "GET https://demo.oss-cn-zhangjiakou.aliyuncs.com/note.txt",
+    "DELETE https://demo.oss-cn-zhangjiakou.aliyuncs.com/note.txt",
+  ])
+}
+```
+
+桩之外的部分就是真接入的形状：`put_object`／`get_object`／`delete_object` 的参数是
+（桶, 键, 内容），可选参数一律 `名字~`。要拿签名样本不发请求，用上一节那两条注入时刻的入口。
+
 ## 怎么跑测试
 
 ```bash
-moon test --target wasm
+moon test --target wasm 2>&1 | tee wasm-test.txt
+grep -c 'SKIP IS NOT A PASS' wasm-test.txt   # 必须是 0
 ```
 
 用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`、
 `OSS_WRITE_BUCKET` 五个环境变量（最后一件是桶配置写侧专用的测试桶，与读侧的对象桶分开）。
 这五个值都来自你自己的阿里云账号——开通 OSS、建桶、生成 AK/SK 见
 <https://help.aliyun.com/zh/oss/>；写侧桶建议单独建一个，别与读侧对象混用。
-缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红。
+缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红：**退出码仍是 0、
+`Total tests` 仍把跳过算成通过**，只有上面那条 `grep` 能判死。
 真桶腿打的是公网端点，首跑可能间歇红在 `oss network: timeout`（位置不固定，复跑即绿是常态）；
 本地跑红了先原样复跑一次再查代码，CI 侧同一档最多重试 3 次、次数进 run summary。
 CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
 与零告警也各有一道闸。只装了包、没 clone 仓的消费工程，也可以进
 `.mooncakes/mldong/moon-oss/` 目录跑同一条 `moon test --target wasm`，验证装到的这一代
 （离线档不需要凭据）。
+
+那三道闸在 clone 里可以照跑（脚本在 `.github/scripts/`，不进发布包）：
+
+```bash
+export MOON_HOME=<你的 moon 安装目录>
+bash .github/scripts/readme-check.sh          # 本节与上两节的代码块真编译真跑
+bash .github/scripts/readme-package-check.sh  # 按「装法」装注册表那代再跑一遍
+moon info --target wasm && git diff --exit-code -- '*pkg.generated.mbti'
+```
 
 ## 寻址风格没有开关
 
