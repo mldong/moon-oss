@@ -99,3 +99,48 @@
    `OSS_WRITE_BUCKET` 也打同一枚哨兵串，承重读数并入 13 行 `bucket-write <族> ok`；
    README 补错误四臂接法、写桶变量、复跑提示与示例工作目录前提。
 5. 明确不做：LiveChannel、Vectors／Tables／AI VibeFlow 属独立产品线，不计入存储 SDK。
+
+## 5. 与 Go v1.6.1 的全量对照（2026-12-09 现读）
+
+口径：拉 `aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1` 源码树，扫 `oss/api_op_*.go` 里全部
+`func (c *Client) Xxx(` ＝ **164 个官方方法**；本仓公开面从 `oss/pkg.generated.mbti` 现读
+＝ **85 个 `Client::` 方法**。逐名比对后：**12 个只是命名不同（已覆盖）**，**90 个真缺口**。
+（另有一处语义差：官方 `ListObjects`＝V1，本仓 `list_objects` 走的是 V2，V1 未实现。）
+
+### 5.1 已覆盖但命名不同（12）
+
+| 官方 | 本仓 | 官方 | 本仓 |
+|---|---|---|---|
+| `DeleteMultipleObjects` | `delete_objects` | `SelectObject` | `select_object_csv`/`_json` |
+| `HeadObject` | `stat_object` | `ListCname` | `list_bucket_cnames` |
+| `InitiateMultipartUpload` | `create_multipart_upload` | `PutCname` | `put_bucket_cname` |
+| `PutBucket` | `create_bucket` | `DeleteCname` | `delete_bucket_cname` |
+| `GetBucketTags` | `get_bucket_tagging` | `ListBucketInventory` | `list_bucket_inventories` |
+| `PutBucketTags` | `put_bucket_tagging` | `DeleteBucketTags` | `delete_bucket_tagging` |
+
+### 5.2 真缺口（90），按族分组
+
+| 组 | 官方操作 | 前置／可测性 | 建议批次 |
+|---|---|---|---|
+| G1 对象面补齐（6） | `GetObjectMeta` `SealAppendObject` `CleanRestoredObject` `OptionObject` `CreateSelectObjectMeta` `ListObjectVersions` | 前四项本机桶可测；后两项需对象（Select）／多版本桶 | B1 |
+| G2 处理与管道（5） | `ProcessObject` `AsyncProcessObject` `InvokeOperation` `WriteGetObjectResponse` `DoDataPipeLineAction` | 前两项可测（`x-oss-process` 持久化）；后三项要开通数据管道／FC 访问点 | 前两项归 B2，后三项不纳入 |
+| G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | B2 |
+| G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | B2 |
+| G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | B2 |
+| G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | B2 |
+| G7 访问点 AccessPoint（19） | `CreateAccessPoint` `ListAccessPoints` `GetAccessPoint` `DeleteAccessPoint` `Get/Put/DeleteAccessPointPolicy` `Get/Put/DeleteAccessPointPublicAccessBlock` `Create/Get/Delete/ListAccessPointsForObjectProcess` `Get/PutAccessPointConfigForObjectProcess` `Get/Put/DeleteAccessPointPolicyForObjectProcess` | 要账户开通访问点且区域支持；多数只能离线件 | B3 |
+| G8 WORM/对象锁（11） | `InitiateBucketWorm` `AbortBucketWorm` `CompleteBucketWorm` `ExtendBucketWorm` `GetBucketWorm` `Get/PutBucketObjectWormConfiguration` `Get/PutObjectRetention` `Get/PutObjectLegalHold` | 要合规 Retention 能力；写侧一次性不可逆，只能离线件＋读侧探针 | B3 |
+| G9 MetaQuery/元数据表（10） | `OpenMetaQuery` `CloseMetaQuery` `GetMetaQueryStatus` `DoMetaQuery` `DoMetaQueryAction` `Create/Get/DeleteBucketMetadataConfiguration` `UpdateBucketMetadataInventoryTableConfiguration` `UpdateBucketMetadataJournalTableConfiguration` | 要开通 MetaQuery（按量计费）；离线件为主 | B3 |
+| G10 冗余转换（5） | `CreateBucketDataRedundancyTransition` `GetBucketDataRedundancyTransition` `ListBucketDataRedundancyTransition` `DeleteBucketDataRedundancyTransition` `ListUserDataRedundancyTransition` | 要同城冗余账户能力；且转换按量计费 | B3 |
+| G11 云盒（1） | `ListCloudBoxes` | 要购买云盒；普通账号回空表或拒绝 | B3 |
+
+### 5.3 批次计划
+
+- **B1 对象面补完**（7 项：G1 六件＋`ListObjects` V1）：改动集中在 `object_ops`/`models`，
+  前四项本机真桶即可闭环；`ListObjectVersions` 需多版本桶（专用桶开版本控制）。
+- **B2 桶级配置补完**（33 项：G3+G4+G5+G6）：一条 JSON/XML 读写链，写侧沿用「写→读回→还原」
+  与 `cooldown_retry`；账号级三项（G4 的 `*PublicAccessBlock`）先按离线件＋真桶 403 读数落档。
+- **B3 企业能力**（46 项：G7–G11）：全部要账户级开通或计费，先出离线件＋读侧探针，
+  写侧记 NA 并在 README 进度表逐条标注。
+- **B4 处理与管道**（3 项）：`InvokeOperation`/`WriteGetObjectResponse`/`DoDataPipeLineAction` 属数据管道与 FC 产品线，不纳入；`ProcessObject`/`AsyncProcessObject` 两件随 B2 一起做。
+
