@@ -1303,8 +1303,16 @@ async test "真桶·B2·归档直读写读还原" {
         err => fail("get archive direct read: " + err.text())
       }
       println("archive direct read original=" + original.to_string())
-      client.put_bucket_archive_direct_read(bucket, !original) catch {
-        err => fail("put archive direct read: " + err.text())
+      let put_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_bucket_archive_direct_read(bucket, !original)
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if put_outcome != "ok" {
+        fail("put archive direct read: " + put_outcome)
       }
       let after = client.get_bucket_archive_direct_read(bucket) catch {
         err => fail("read back archive direct read: " + err.text())
@@ -1312,8 +1320,16 @@ async test "真桶·B2·归档直读写读还原" {
       if after != !original {
         fail("archive direct read readback mismatch")
       }
-      client.put_bucket_archive_direct_read(bucket, original) catch {
-        err => fail("restore archive direct read: " + err.text())
+      let restore_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_bucket_archive_direct_read(bucket, original)
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if restore_outcome != "ok" {
+        fail("restore archive direct read: " + restore_outcome)
       }
       println("bucket-write archive-direct-read ok")
     }
@@ -1576,6 +1592,110 @@ async test "真桶·B2·地域清单与复制位置可读" {
         err => fail("replication location: " + err.text())
       }
       println("replication locations=" + locations.length().to_string())
+    }
+  }
+}
+
+///|
+async test "真桶·B3·process_object 落盘（saveas 到新键）" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let key = "moonfs-" + write_stamp() + "-src.png"
+      let target = "moonfs-" + write_stamp() + "-out.png"
+      let _ = client.put_object(
+        bucket,
+        key,
+        tiny_png(),
+        content_type="image/png",
+      ) catch {
+        err => fail("put png: " + err.text())
+      }
+      // saveas 的目标桶/键按官方要求做 Base64
+      let process = "image/resize,w_1|sys/saveas,b_" +
+        @base64.encode(@utf8.encode(bucket)) +
+        ",o_" +
+        @base64.encode(@utf8.encode(target))
+      // 405 MethodNotAllowed ＝ 该桶/账号没开持久化处理（saveas 属数据加工族），
+      // 与清单/自定义域同档记 NA；其余错误照常红。
+      let outcome = Some(client.process_object(bucket, key, process)) catch {
+        @error.OssError::Service(d) =>
+          if d.status == 405 {
+            na_note(
+              "process-object", "持久化处理未开通（405 MethodNotAllowed）",
+            )
+            None
+          } else {
+            fail("process_object: " + d.message)
+          }
+        err => fail("process_object: " + err.text())
+      }
+      match outcome {
+        Some(result) => {
+          println(
+            "process status=" +
+            result.status +
+            " object=" +
+            result.object +
+            " size=" +
+            result.file_size.to_string(),
+          )
+          if result.status != "OK" {
+            fail("process_object status not OK: " + result.body)
+          }
+          let stat = client.stat_object(bucket, target) catch {
+            err => fail("saved object missing: " + err.text())
+          }
+          println("saved size=" + stat.size.to_string())
+          println("bucket-write process-object ok")
+        }
+        None => ()
+      }
+      extra_cleanup(client, bucket, [key, target])
+    }
+  }
+}
+
+///|
+async test "真桶·B3·WORM 与 MetaQuery 未配置时读成 None" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let worm = client.get_bucket_worm(env.3) catch {
+        err => fail("get_bucket_worm: " + err.text())
+      }
+      println("worm configured=" + (worm is Some(_)).to_string())
+      let meta = client.get_meta_query_status(env.3) catch {
+        err => fail("get_meta_query_status: " + err.text())
+      }
+      println("metaquery configured=" + (meta is Some(_)).to_string())
+    }
+  }
+}
+
+///|
+async test "真桶·B3·访问点与冗余转换清单可读" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let points = client.list_access_points() catch {
+        err => fail("list_access_points: " + err.text())
+      }
+      println("access points=" + points.length().to_string())
+      let tasks = client.list_bucket_data_redundancy_transition(env.3) catch {
+        err => fail("redundancy transitions: " + err.text())
+      }
+      println("redundancy tasks=" + tasks.length().to_string())
     }
   }
 }

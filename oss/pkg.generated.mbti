@@ -38,6 +38,13 @@ pub fn xml_unescape(String) -> String
 // Errors
 
 // Types and methods
+pub(all) struct AccessPointInfo {
+  name : String
+  bucket : String
+  status : String
+  network_origin : String
+}
+
 pub(all) struct AppendResult {
   next_position : Int64?
   etag : String?
@@ -151,7 +158,9 @@ pub async fn Client::get_bucket_tagging(Self, String) -> ObjectTagging raise @er
 pub async fn Client::get_bucket_transfer_acceleration(Self, String) -> TransferAccelerationConfig? raise @error.OssError
 pub async fn Client::get_bucket_versioning(Self, String) -> String? raise @error.OssError
 pub async fn Client::get_bucket_website(Self, String) -> WebsiteConfig? raise @error.OssError
+pub async fn Client::get_bucket_worm(Self, String) -> WormConfig? raise @error.OssError
 pub async fn Client::get_cname_token(Self, String, String) -> CnameToken raise @error.OssError
+pub async fn Client::get_meta_query_status(Self, String) -> MetaQueryStatus? raise @error.OssError
 pub async fn Client::get_object(Self, String, String, range? : String, if_match? : String, if_none_match? : String, if_modified_since? : String, if_unmodified_since? : String, process? : String) -> ObjectData raise @error.OssError
 pub async fn Client::get_object_acl(Self, String, String) -> ObjectAcl raise @error.OssError
 pub async fn Client::get_object_meta(Self, String, String) -> ObjectMeta raise @error.OssError
@@ -160,8 +169,10 @@ pub async fn Client::get_public_access_block(Self) -> Bool raise @error.OssError
 pub async fn Client::get_style(Self, String, String) -> String raise @error.OssError
 pub async fn Client::get_symlink(Self, String, String) -> SymlinkInfo raise @error.OssError
 pub async fn Client::get_user_defined_log_fields_config(Self, String) -> UserDefinedLogFields raise @error.OssError
+pub async fn Client::list_access_points(Self) -> Array[AccessPointInfo] raise @error.OssError
 pub async fn Client::list_all_objects(Self, String, prefix? : String, delimiter? : String, max_keys? : Int32, max_pages? : Int32) -> ObjectListing raise @error.OssError
 pub async fn Client::list_bucket_cnames(Self, String) -> Array[CnameInfo] raise @error.OssError
+pub async fn Client::list_bucket_data_redundancy_transition(Self, String) -> Array[RedundancyTask] raise @error.OssError
 pub async fn Client::list_bucket_inventories(Self, String) -> Array[InventoryConfig] raise @error.OssError
 pub async fn Client::list_buckets(Self) -> BucketListing raise @error.OssError
 pub async fn Client::list_multipart_uploads(Self, String, prefix? : String, delimiter? : String, max_uploads? : Int32, key_marker? : String, upload_id_marker? : String) -> MultipartUploadListing raise @error.OssError
@@ -176,6 +187,7 @@ pub async fn Client::option_object(Self, String, String, String, String, request
 pub async fn Client::post_object(Self, String, String, Bytes, content_type? : String, metadata? : Array[(String, String)], acl? : String, storage_class? : String, expires_sec? : Int64, success_action_status? : Int32, filename? : String, signature_version? : String) -> PostObjectResult raise @error.OssError
 pub fn Client::presigned_get_url(Self, String, String, expires_sec? : Int64, process? : String) -> String raise @error.OssError
 pub fn Client::presigned_put_url(Self, String, String, expires_sec? : Int64, content_type? : String) -> String raise @error.OssError
+pub async fn Client::process_object(Self, String, String, String) -> ProcessResult raise @error.OssError
 pub async fn Client::put_bucket_access_monitor(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_acl(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_archive_direct_read(Self, String, Bool) -> Unit raise @error.OssError
@@ -312,6 +324,13 @@ pub(all) struct LifecycleTransition {
   days : Int32?
   date : String?
   storage_class : String
+}
+
+pub(all) struct MetaQueryStatus {
+  state : String
+  phase : String
+  create_time : String?
+  update_time : String?
 }
 
 pub(all) struct MultipartUploadInfo {
@@ -451,8 +470,23 @@ pub(all) struct PostObjectResult {
   body : String
 }
 
+pub(all) struct ProcessResult {
+  bucket : String
+  object : String
+  file_size : Int64
+  status : String
+  body : String
+}
+
 pub(all) struct PutObjectResult {
   etag : String
+}
+
+pub(all) struct RedundancyTask {
+  task_id : String
+  status : String
+  process_percentage : Int32
+  estimated_remaining_time : Int64
 }
 
 pub(all) struct RegionInfo {
@@ -597,6 +631,13 @@ pub(all) struct VersionListing {
 pub(all) struct WebsiteConfig {
   index_suffix : String
   error_key : String?
+}
+
+pub(all) struct WormConfig {
+  worm_id : String
+  state : String
+  retention_days : Int32
+  creation_date : String?
 }
 
 // Type aliases

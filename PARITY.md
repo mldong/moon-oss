@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.24.0`
-> 当前公开面：125 个 `Client::` 方法（0.24.0，2026-12-09 现读）
+> 本仓版本：`mldong/moon-oss@0.25.0`
+> 当前公开面：130 个 `Client::` 方法（0.25.0，2026-12-09 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -172,3 +172,17 @@
 | `?accessPoint`（服务级） | 200 | 账号支持访问点，可继续 |
 | `?regions`（服务级） | 200 | 可读 |
 | `?publicAccessBlock`（账号级） | 200 | 可读写（读写都有权限） |
+
+### 5.5 按"CI 可测"收口（2026-12-09，owner 口径）
+
+owner 定调："保证 CI 可测；需要额外人员/额外配置的，暂时不考虑。"据此把剩余缺口分两档：
+
+- **已实现且 CI 可验**（本轮新增）：`process_object`（持久化处理，账号 405 → NA）、
+  `get_bucket_worm`（未建锁 → None）、`get_meta_query_status`（未开通 → None）、
+  `list_access_points`／`list_bucket_data_redundancy_transition`（空表可验）。
+- **暂不纳入（需额外配置/付费/不可逆）**：`InitiateBucketWorm` 等 WORM 写侧（合规锁不可逆）、
+  `OpenMetaQuery`（按量计费）、`CreateAccessPoint` 系列（需访问点开通与 VPC）、
+  `CreateBucketDataRedundancyTransition`（计费且改写冗余类型）、`AsyncProcessObject`（需 IMM）、
+  `ListCloudBoxes`（需购买云盒）、存储配额写侧（账号未开）、
+  `InvokeOperation`／`WriteGetObjectResponse`／`DoDataPipeLineAction`（数据管道与 FC 产品线）。
+  这些在 README 进度表里不占"待开发"，按"暂缓"记。

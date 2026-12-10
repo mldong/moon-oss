@@ -20,6 +20,7 @@ supported_targets = "wasm+native"
 import {
   "moonbitlang/async",
   "moonbitlang/core/env",
+  "moonbitlang/core/encoding/base64",
   "mldong/moon-hutool/digest",
   "mldong/moon-oss/image",
 } for "test"

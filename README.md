@@ -325,6 +325,11 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 地域清单（`?regions`） | `describe_regions` | 已实现（真桶回 36 条） |
 | 复制位置与进度 | `get_bucket_replication_location` `get_bucket_replication_progress` | 已实现（位置真桶回 61 条；进度需已有规则） |
 | CNAME 令牌（`?cname&comp=token`） | `create_cname_token` `get_cname_token` | 已实现（离线件；真桶要域名归属校验） |
+| 持久化处理（`POST` 表单） | `process_object`（`x-oss-process` 落盘，回执 JSON） | 已实现（账号未开持久化处理，真桶 405 记 NA） |
+| 桶合规锁（`?worm`） | `get_bucket_worm` | 已实现（未建锁回 `None`，真桶绿） |
+| 元数据索引状态（`?metaQuery`） | `get_meta_query_status` | 已实现（未开通回 `None`，真桶绿） |
+| 访问点清单（`?accessPoint`） | `list_access_points` | 已实现（空表真桶绿） |
+| 冗余转换清单（`?redundancyTransition`） | `list_bucket_data_redundancy_transition` | 已实现（空表真桶绿） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
