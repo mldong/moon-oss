@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.23.0`
-> 当前公开面：104 个 `Client::` 方法（0.23.0，2026-12-09 现读）
+> 本仓版本：`mldong/moon-oss@0.24.0`
+> 当前公开面：125 个 `Client::` 方法（0.24.0，2026-12-09 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -134,8 +134,8 @@
 | G2 处理与管道（5） | `ProcessObject` `AsyncProcessObject` `InvokeOperation` `WriteGetObjectResponse` `DoDataPipeLineAction` | 前两项可测（`x-oss-process` 持久化）；后三项要开通数据管道／FC 访问点 | 前两项归 B2，后三项不纳入 |
 | G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | **G3 前四项已补齐（0.23.0）；HttpsConfig 两件待下批** |
 | G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | **已补齐（0.23.0）：账号级读写均可用，已现读** |
-| G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | B2 |
-| G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | B2 |
+| G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | **已补齐（0.24.0）：配额写侧因账号未开记 NA** |
+| G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | **已补齐（0.24.0）：样式/区域/位置真桶绿** |
 | G7 访问点 AccessPoint（19） | `CreateAccessPoint` `ListAccessPoints` `GetAccessPoint` `DeleteAccessPoint` `Get/Put/DeleteAccessPointPolicy` `Get/Put/DeleteAccessPointPublicAccessBlock` `Create/Get/Delete/ListAccessPointsForObjectProcess` `Get/PutAccessPointConfigForObjectProcess` `Get/Put/DeleteAccessPointPolicyForObjectProcess` | 要账户开通访问点且区域支持；多数只能离线件 | B3 |
 | G8 WORM/对象锁（11） | `InitiateBucketWorm` `AbortBucketWorm` `CompleteBucketWorm` `ExtendBucketWorm` `GetBucketWorm` `Get/PutBucketObjectWormConfiguration` `Get/PutObjectRetention` `Get/PutObjectLegalHold` | 要合规 Retention 能力；写侧一次性不可逆，只能离线件＋读侧探针 | B3 |
 | G9 MetaQuery/元数据表（10） | `OpenMetaQuery` `CloseMetaQuery` `GetMetaQueryStatus` `DoMetaQuery` `DoMetaQueryAction` `Create/Get/DeleteBucketMetadataConfiguration` `UpdateBucketMetadataInventoryTableConfiguration` `UpdateBucketMetadataJournalTableConfiguration` | 要开通 MetaQuery（按量计费）；离线件为主 | B3 |

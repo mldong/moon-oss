@@ -1361,3 +1361,221 @@ async test "真桶·B2·桶级公共访问阻断写读删还原" {
     }
   }
 }
+
+///|
+async test "真桶·B2·HTTPS 配置写读（TLS 两档）" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      // 桶配置连写会撞 409 ConcurrentUpdateBucketFailed，与写侧档同一条口径：测段包 cooldown 重试
+      let put_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_bucket_https_config(bucket, ["TLSv1.2", "TLSv1.3"])
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if put_outcome != "ok" {
+        fail("put https config: " + put_outcome)
+      }
+      let config = client.get_bucket_https_config(bucket) catch {
+        err => fail("get https config: " + err.text())
+      }
+      println(
+        "https tls=" +
+        config.tls_versions.join(",") +
+        " cipher=" +
+        config.cipher_enabled.to_string(),
+      )
+      if config.tls_versions.length() < 1 {
+        fail("https config readback has no TLS version")
+      }
+      println("bucket-write https-config ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·覆盖写规则写读删" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let put_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_bucket_overwrite_config(bucket, [
+            @oss.OverwriteRule::{
+              id: "moonfs-rule",
+              action: "forbid",
+              prefix: "moonfs-",
+              suffix: "",
+              principals: [],
+            },
+          ])
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if put_outcome != "ok" {
+        fail("put overwrite config: " + put_outcome)
+      }
+      let config = client.get_bucket_overwrite_config(bucket) catch {
+        err => fail("get overwrite config: " + err.text())
+      }
+      println("overwrite rules=" + config.rules.length().to_string())
+      let mut found = false
+      for rule in config.rules {
+        if rule.id == "moonfs-rule" {
+          found = true
+        }
+      }
+      if !found {
+        fail("overwrite config readback lost the rule")
+      }
+      let delete_outcome = cooldown_retry(async fn() {
+        try {
+          client.delete_bucket_overwrite_config(bucket)
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if delete_outcome != "ok" {
+        fail("delete overwrite config: " + delete_outcome)
+      }
+      println("bucket-write overwrite-config ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·自定义日志字段写读删" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let put_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_user_defined_log_fields_config(
+            bucket,
+            ["x-moonfs-trace"],
+            ["moonfs"],
+          )
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if put_outcome != "ok" {
+        fail("put log fields: " + put_outcome)
+      }
+      let fields = client.get_user_defined_log_fields_config(bucket) catch {
+        err => fail("get log fields: " + err.text())
+      }
+      println(
+        "log fields headers=" +
+        fields.headers.join(",") +
+        " params=" +
+        fields.parameters.join(","),
+      )
+      if fields.headers.length() < 1 {
+        fail("log fields readback empty")
+      }
+      let delete_outcome = cooldown_retry(async fn() {
+        try {
+          client.delete_user_defined_log_fields_config(bucket)
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if delete_outcome != "ok" {
+        fail("delete log fields: " + delete_outcome)
+      }
+      println("bucket-write log-fields ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·样式写读列删" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let name = "moonfs-" + write_stamp()
+      let put_outcome = cooldown_retry(async fn() {
+        try {
+          client.put_style(bucket, name, "image/resize,w_50")
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if put_outcome != "ok" {
+        fail("put style: " + put_outcome)
+      }
+      let content = client.get_style(bucket, name) catch {
+        err => fail("get style: " + err.text())
+      }
+      println("style content=" + content)
+      if !content.contains("resize") {
+        fail("style readback mismatch")
+      }
+      let all = client.list_style(bucket) catch {
+        err => fail("list style: " + err.text())
+      }
+      println("styles=" + all.length().to_string())
+      let delete_outcome = cooldown_retry(async fn() {
+        try {
+          client.delete_style(bucket, name)
+          "ok"
+        } catch {
+          err => err.text()
+        }
+      })
+      if delete_outcome != "ok" {
+        fail("delete style: " + delete_outcome)
+      }
+      println("bucket-write style ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·地域清单与复制位置可读" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let regions = client.describe_regions() catch {
+        err => fail("describe_regions: " + err.text())
+      }
+      println("regions=" + regions.length().to_string())
+      if regions.length() < 1 {
+        fail("describe_regions returned nothing")
+      }
+      let locations = client.get_bucket_replication_location(env.3) catch {
+        err => fail("replication location: " + err.text())
+      }
+      println("replication locations=" + locations.length().to_string())
+    }
+  }
+}

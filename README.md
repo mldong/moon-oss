@@ -316,6 +316,15 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 访问跟踪（`?accessmonitor`） | `get_bucket_access_monitor` `put_bucket_access_monitor` | 已实现（写读还原真桶绿） |
 | 归档直读（`?bucketArchiveDirectRead`） | `get_bucket_archive_direct_read` `put_bucket_archive_direct_read` | 已实现（写读还原真桶绿） |
 | 公共访问阻断（`?publicAccessBlock`） | 桶级 `get/put/delete_bucket_public_access_block`；账号级 `get/put/delete_public_access_block` | 已实现（账号级只读真桶绿；桶级写读删离线件） |
+| HTTPS 配置（`?httpsConfig`） | `get_bucket_https_config` `put_bucket_https_config`（TLS 版本＋可选加密套件） | 已实现（写读真桶绿） |
+| 存储配额（`?quota`） | `get/put/delete_bucket_storage_quota` | 已实现（账号未开配额能力，真桶回 403 `BucketStorageQuotaDisabled`，记 NA） |
+| 覆盖写规则（`?overwriteConfig`） | `get/put/delete_bucket_overwrite_config` | 已实现（写读删真桶绿） |
+| 自定义日志字段（`?userDefinedLogFieldsConfig`） | `get/put/delete_user_defined_log_fields_config` | 已实现（写读删真桶绿） |
+| 秒级复制 RTC（`?rtc`） | `put_bucket_rtc`（按复制规则 ID 开／关） | 已实现（需已有复制规则，离线件） |
+| 图片样式（`?style`） | `put_style` `get_style` `list_style` `delete_style` | 已实现（写读列删真桶绿） |
+| 地域清单（`?regions`） | `describe_regions` | 已实现（真桶回 36 条） |
+| 复制位置与进度 | `get_bucket_replication_location` `get_bucket_replication_progress` | 已实现（位置真桶回 61 条；进度需已有规则） |
+| CNAME 令牌（`?cname&comp=token`） | `create_cname_token` `get_cname_token` | 已实现（离线件；真桶要域名归属校验） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
