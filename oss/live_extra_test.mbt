@@ -1228,3 +1228,136 @@ async test "真桶·B1·create_select_object_meta 建 CSV 元数据索引" {
     }
   }
 }
+
+///|
+async test "真桶·B2·桶统计与账号级公共访问阻断可读" {
+  match extra_env() {
+    None => extra_skip()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let stat = client.get_bucket_stat(bucket) catch {
+        err => fail("get_bucket_stat: " + err.text())
+      }
+      println(
+        "stat storage=" +
+        stat.storage.to_string() +
+        " objects=" +
+        stat.object_count.to_string() +
+        " mpu=" +
+        stat.multipart_upload_count.to_string(),
+      )
+      if stat.storage < 0L || stat.object_count < 0L {
+        fail("bucket stat returned negative counters")
+      }
+      let account_block = client.get_public_access_block() catch {
+        err => fail("get_public_access_block: " + err.text())
+      }
+      println("account public-access-block=" + account_block.to_string())
+    }
+  }
+}
+
+///|
+async test "真桶·B2·访问跟踪写读还原" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let original = client.get_bucket_access_monitor(bucket) catch {
+        err => fail("get access monitor: " + err.text())
+      }
+      println("access monitor original=" + original)
+      client.put_bucket_access_monitor(bucket, "Enabled") catch {
+        err => fail("put access monitor: " + err.text())
+      }
+      let after = client.get_bucket_access_monitor(bucket) catch {
+        err => fail("read back access monitor: " + err.text())
+      }
+      if after != "Enabled" {
+        fail("access monitor readback mismatch: " + after)
+      }
+      client.put_bucket_access_monitor(bucket, original) catch {
+        err => fail("restore access monitor: " + err.text())
+      }
+      println("bucket-write access-monitor ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·归档直读写读还原" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let original = client.get_bucket_archive_direct_read(bucket) catch {
+        err => fail("get archive direct read: " + err.text())
+      }
+      println("archive direct read original=" + original.to_string())
+      client.put_bucket_archive_direct_read(bucket, !original) catch {
+        err => fail("put archive direct read: " + err.text())
+      }
+      let after = client.get_bucket_archive_direct_read(bucket) catch {
+        err => fail("read back archive direct read: " + err.text())
+      }
+      if after != !original {
+        fail("archive direct read readback mismatch")
+      }
+      client.put_bucket_archive_direct_read(bucket, original) catch {
+        err => fail("restore archive direct read: " + err.text())
+      }
+      println("bucket-write archive-direct-read ok")
+    }
+  }
+}
+
+///|
+async test "真桶·B2·桶级公共访问阻断写读删还原" {
+  match write_env() {
+    None => write_skip_note()
+    Some(env) => {
+      let client = extra_build(env) catch {
+        err => fail("setup: " + err.text())
+      }
+      let bucket = env.3
+      let original = client.get_bucket_public_access_block(bucket) catch {
+        @error.OssError::Service(d) =>
+          if d.code == "NoSuchPublicAccessBlockConfiguration" {
+            false
+          } else {
+            fail("get bucket PAB: " + d.message)
+          }
+        err => fail("get bucket PAB: " + err.text())
+      }
+      println("bucket PAB original=" + original.to_string())
+      if original {
+        na_note(
+          "bucket-public-access-block", "桶级已为 true，本轮不翻以免留下副作用",
+        )
+      } else {
+        client.put_bucket_public_access_block(bucket, true) catch {
+          err => fail("put bucket PAB: " + err.text())
+        }
+        let after = client.get_bucket_public_access_block(bucket) catch {
+          err => fail("read back bucket PAB: " + err.text())
+        }
+        if !after {
+          fail("bucket PAB readback mismatch")
+        }
+        client.delete_bucket_public_access_block(bucket) catch {
+          err => fail("delete bucket PAB: " + err.text())
+        }
+        println("bucket-write public-access-block ok")
+      }
+    }
+  }
+}

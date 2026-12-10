@@ -311,6 +311,11 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 已实现 |
 | 桶配置读 | ACL／版本／CORS／标签／日志／网站／加密／生命周期／防盗链／策略／复制／清单／传输加速／自定义域／区域／桶信息／请求者付费／资源组 | 已实现 |
 | 桶配置写 | 上述各族 `put_*` / `delete_*`（写读还原真桶档，含跨桶复制与桶加密/复制两处协议形状修复） | 已实现（清单/自定义域/资源组三族写侧需账户级前置，真桶档记 NA） |
+| 桶统计（`?stat`） | `get_bucket_stat`（存储量/对象数/未完成分片/各存储类用量） | 已实现 |
+| 策略公开态（`?policyStatus`） | `get_bucket_policy_status`（无策略时服务端回 404 `NoSuchBucketPolicy`） | 已实现 |
+| 访问跟踪（`?accessmonitor`） | `get_bucket_access_monitor` `put_bucket_access_monitor` | 已实现（写读还原真桶绿） |
+| 归档直读（`?bucketArchiveDirectRead`） | `get_bucket_archive_direct_read` `put_bucket_archive_direct_read` | 已实现（写读还原真桶绿） |
+| 公共访问阻断（`?publicAccessBlock`） | 桶级 `get/put/delete_bucket_public_access_block`；账号级 `get/put/delete_public_access_block` | 已实现（账号级只读真桶绿；桶级写读删离线件） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
 | 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |

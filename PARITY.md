@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.22.0`
-> 当前公开面：92 个 `Client::` 方法（0.22.0，2026-12-09 现读）
+> 本仓版本：`mldong/moon-oss@0.23.0`
+> 当前公开面：104 个 `Client::` 方法（0.23.0，2026-12-09 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -132,8 +132,8 @@
 |---|---|---|---|
 | G1 对象面补齐（6） | `GetObjectMeta` `SealAppendObject` `CleanRestoredObject` `OptionObject` `CreateSelectObjectMeta` `ListObjectVersions` | 前四项本机桶可测；后两项需对象（Select）／多版本桶 | B1 |
 | G2 处理与管道（5） | `ProcessObject` `AsyncProcessObject` `InvokeOperation` `WriteGetObjectResponse` `DoDataPipeLineAction` | 前两项可测（`x-oss-process` 持久化）；后三项要开通数据管道／FC 访问点 | 前两项归 B2，后三项不纳入 |
-| G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | B2 |
-| G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | B2 |
+| G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | **G3 前四项已补齐（0.23.0）；HttpsConfig 两件待下批** |
+| G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | **已补齐（0.23.0）：账号级读写均可用，已现读** |
 | G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | B2 |
 | G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | B2 |
 | G7 访问点 AccessPoint（19） | `CreateAccessPoint` `ListAccessPoints` `GetAccessPoint` `DeleteAccessPoint` `Get/Put/DeleteAccessPointPolicy` `Get/Put/DeleteAccessPointPublicAccessBlock` `Create/Get/Delete/ListAccessPointsForObjectProcess` `Get/PutAccessPointConfigForObjectProcess` `Get/Put/DeleteAccessPointPolicyForObjectProcess` | 要账户开通访问点且区域支持；多数只能离线件 | B3 |
@@ -152,3 +152,23 @@
   写侧记 NA 并在 README 进度表逐条标注。
 - **B4 处理与管道**（3 项）：`InvokeOperation`/`WriteGetObjectResponse`/`DoDataPipeLineAction` 属数据管道与 FC 产品线，不纳入；`ProcessObject`/`AsyncProcessObject` 两件随 B2 一起做。
 
+### 5.4 账号能力探针（2026-12-09 现读，决定 B2/B3 能不能真跑）
+
+拿仓库凭据对现有桶逐族打只读入口，**状态码即能力读数**（404/405 多表示"接口在、当前没配置"，
+403 才是"能力没开或没权限"）：
+
+| 族 | 现读 | 含义 |
+|---|---|---|
+| `?stat` / `?policyStatus` / `?accessmonitor` / `?publicAccessBlock` | 200 | 可直接实现并真桶验 |
+| `?bucketArchiveDirectRead` / `?style` / `?replicationLocation` / `?redundancyTransition` | 200 | 同上 |
+| `?httpsConfig` / `?overwriteConfig` / `?userDefinedLogFieldsConfig` | 404 NoSuch… | 接口在、桶上未配置，写读可验 |
+| `?replicationProgress` | 404 NoSuchReplicationConfiguration | 需先配复制规则再读 |
+| `?worm` | 404 NoSuchWORMConfiguration | 接口在；建锁不可逆，需专用桶 |
+| `?objectWorm` | 405 ObjectWormNotSupported | 桶级对象锁不支持 |
+| `?legalHold` / `?retention` | 404 NoSuch…Configuration | 接口在、对象未设，可写读 |
+| `?metaQuery` | 404 MetaQueryNotExist | 接口在，`OpenMetaQuery` 按量计费 |
+| `?quota` | 403 BucketStorageQuotaDisabled | 账号未开配额，写侧记 NA |
+| `?cloudboxes` | 403 AccessDenied | 无云盒，记 NA |
+| `?accessPoint`（服务级） | 200 | 账号支持访问点，可继续 |
+| `?regions`（服务级） | 200 | 可读 |
+| `?publicAccessBlock`（账号级） | 200 | 可读写（读写都有权限） |

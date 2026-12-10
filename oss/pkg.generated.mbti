@@ -75,6 +75,19 @@ pub(all) struct BucketReferer {
   blacklist : Array[String]
 }
 
+pub(all) struct BucketStat {
+  storage : Int64
+  object_count : Int64
+  multipart_upload_count : Int64
+  live_channel_count : Int64
+  last_modified_time : Int64
+  standard_storage : Int64
+  infrequent_access_storage : Int64
+  archive_storage : Int64
+  cold_archive_storage : Int64
+  body : String
+}
+
 pub struct Client {
   config : @config.Config
   transport : &@http.Transport
@@ -97,13 +110,17 @@ pub async fn Client::delete_bucket_inventory(Self, String, String) -> Unit raise
 pub async fn Client::delete_bucket_lifecycle(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_logging(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_policy(Self, String) -> Unit raise @error.OssError
+pub async fn Client::delete_bucket_public_access_block(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_replication(Self, String, Array[String]) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_tagging(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_bucket_website(Self, String) -> Unit raise @error.OssError
 pub async fn Client::delete_object(Self, String, String, if_match? : String) -> Unit raise @error.OssError
 pub async fn Client::delete_object_tagging(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::delete_objects(Self, String, Array[String], quiet? : Bool) -> DeleteObjectsResult raise @error.OssError
+pub async fn Client::delete_public_access_block(Self) -> Unit raise @error.OssError
+pub async fn Client::get_bucket_access_monitor(Self, String) -> String raise @error.OssError
 pub async fn Client::get_bucket_acl(Self, String) -> ObjectAcl raise @error.OssError
+pub async fn Client::get_bucket_archive_direct_read(Self, String) -> Bool raise @error.OssError
 pub async fn Client::get_bucket_cors(Self, String) -> Array[CorsRule] raise @error.OssError
 pub async fn Client::get_bucket_encryption(Self, String) -> String? raise @error.OssError
 pub async fn Client::get_bucket_info(Self, String) -> BucketInfo raise @error.OssError
@@ -112,10 +129,13 @@ pub async fn Client::get_bucket_lifecycle(Self, String) -> Array[LifecycleRule] 
 pub async fn Client::get_bucket_location(Self, String) -> String? raise @error.OssError
 pub async fn Client::get_bucket_logging(Self, String) -> BucketLoggingStatus raise @error.OssError
 pub async fn Client::get_bucket_policy(Self, String) -> String? raise @error.OssError
+pub async fn Client::get_bucket_policy_status(Self, String) -> PolicyStatus raise @error.OssError
+pub async fn Client::get_bucket_public_access_block(Self, String) -> Bool raise @error.OssError
 pub async fn Client::get_bucket_referer(Self, String) -> BucketReferer raise @error.OssError
 pub async fn Client::get_bucket_replication(Self, String) -> ReplicationConfig? raise @error.OssError
 pub async fn Client::get_bucket_request_payment(Self, String) -> String? raise @error.OssError
 pub async fn Client::get_bucket_resource_group(Self, String) -> String? raise @error.OssError
+pub async fn Client::get_bucket_stat(Self, String) -> BucketStat raise @error.OssError
 pub async fn Client::get_bucket_tagging(Self, String) -> ObjectTagging raise @error.OssError
 pub async fn Client::get_bucket_transfer_acceleration(Self, String) -> TransferAccelerationConfig? raise @error.OssError
 pub async fn Client::get_bucket_versioning(Self, String) -> String? raise @error.OssError
@@ -124,6 +144,7 @@ pub async fn Client::get_object(Self, String, String, range? : String, if_match?
 pub async fn Client::get_object_acl(Self, String, String) -> ObjectAcl raise @error.OssError
 pub async fn Client::get_object_meta(Self, String, String) -> ObjectMeta raise @error.OssError
 pub async fn Client::get_object_tagging(Self, String, String) -> ObjectTagging raise @error.OssError
+pub async fn Client::get_public_access_block(Self) -> Bool raise @error.OssError
 pub async fn Client::get_symlink(Self, String, String) -> SymlinkInfo raise @error.OssError
 pub async fn Client::list_all_objects(Self, String, prefix? : String, delimiter? : String, max_keys? : Int32, max_pages? : Int32) -> ObjectListing raise @error.OssError
 pub async fn Client::list_bucket_cnames(Self, String) -> Array[CnameInfo] raise @error.OssError
@@ -140,7 +161,9 @@ pub async fn Client::option_object(Self, String, String, String, String, request
 pub async fn Client::post_object(Self, String, String, Bytes, content_type? : String, metadata? : Array[(String, String)], acl? : String, storage_class? : String, expires_sec? : Int64, success_action_status? : Int32, filename? : String, signature_version? : String) -> PostObjectResult raise @error.OssError
 pub fn Client::presigned_get_url(Self, String, String, expires_sec? : Int64, process? : String) -> String raise @error.OssError
 pub fn Client::presigned_put_url(Self, String, String, expires_sec? : Int64, content_type? : String) -> String raise @error.OssError
+pub async fn Client::put_bucket_access_monitor(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_acl(Self, String, String) -> Unit raise @error.OssError
+pub async fn Client::put_bucket_archive_direct_read(Self, String, Bool) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_cname(Self, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_cors(Self, String, Array[CorsRule]) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_encryption(Self, String, algorithm? : String) -> Unit raise @error.OssError
@@ -148,6 +171,7 @@ pub async fn Client::put_bucket_inventory(Self, String, InventoryConfig) -> Unit
 pub async fn Client::put_bucket_lifecycle(Self, String, Array[LifecycleRule]) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_logging(Self, String, String, target_prefix? : String) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_policy(Self, String, String) -> Unit raise @error.OssError
+pub async fn Client::put_bucket_public_access_block(Self, String, Bool) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_referer(Self, String, BucketReferer) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_replication(Self, String, ReplicationConfig) -> Unit raise @error.OssError
 pub async fn Client::put_bucket_request_payment(Self, String, String) -> Unit raise @error.OssError
@@ -161,6 +185,7 @@ pub async fn Client::put_bytes_resumable(Self, String, String, Bytes, part_size?
 pub async fn Client::put_object(Self, String, String, Bytes, content_type? : String, metadata? : Array[(String, String)], acl? : String, storage_class? : String, content_md5? : String, compute_md5? : Bool, if_match? : String, if_none_match? : String, forbid_overwrite? : Bool) -> PutObjectResult raise @error.OssError
 pub async fn Client::put_object_acl(Self, String, String, String) -> Unit raise @error.OssError
 pub async fn Client::put_object_tagging(Self, String, String, Array[ObjectTag]) -> Unit raise @error.OssError
+pub async fn Client::put_public_access_block(Self, Bool) -> Unit raise @error.OssError
 pub async fn Client::put_symlink(Self, String, String, String, forbid_overwrite? : Bool, storage_class? : String, acl? : String) -> Unit raise @error.OssError
 pub async fn Client::restore_object(Self, String, String, days? : Int32, tier? : String) -> Unit raise @error.OssError
 pub async fn Client::seal_append_object(Self, String, String, position~ : Int64) -> SealResult raise @error.OssError
@@ -358,6 +383,11 @@ pub(all) struct PartPage {
   parts : Array[PartInfo]
   is_truncated : Bool
   next_part_number_marker : String?
+  body : String
+}
+
+pub(all) struct PolicyStatus {
+  is_public : Bool
   body : String
 }
 
