@@ -12,6 +12,10 @@ REPO=$(pwd -W 2>/dev/null || pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/moonoss-pkg-check.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
+# 与 readme-check.sh 同一条闸：消费方最先抄的就是「装法」的 import 块，
+# 少了哪一行，包面用户第一步就撞 `package ... is not imported`。
+python "$REPO/.github/scripts/readme-import-check.py" "$REPO"
+
 python - "$REPO" "$WORK" <<'PY'
 import io, os, re, sys
 
@@ -40,8 +44,16 @@ io.open(os.path.join(work, "lib", "moon.pkg"), "w", encoding="utf-8").write(
 )
 # 用普通 .mbt 而不是 *_test.mbt：黑盒测试包里的 import 会被判成 unused_package，
 # 而 README 是给普通消费代码抄的。
+#
+# 同时灌「最小用法」与「对象操作（离线可跑）」两块：只灌前一块时，「装法」里声明的包
+# （@utf8 等）会有一半用不到，日志里就是一片 unused_package 警告；两块一起灌才是消费方
+# 真会抄的那一套，也让零警告口径可以挂到这条腿上。
+objects = re.search(r"## 对象操作（离线可跑）.*?```moonbit\n(.*?)\n```", src, re.S)
+blocks = [usage.group(1)]
+if objects:
+    blocks.append(objects.group(1))
 io.open(os.path.join(work, "lib", "readme.mbt"), "w", encoding="utf-8").write(
-    usage.group(1) + "\n"
+    "\n".join(blocks) + "\n"
 )
 io.open(os.path.join(work, "adds.sh"), "w", encoding="utf-8").write(
     "\n".join(adds) + "\n"

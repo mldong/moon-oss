@@ -190,3 +190,22 @@ async test "地域清单、复制位置与进度、CNAME 令牌" {
   assert_true(token.1.urls[0].contains("comp=token"))
   assert_true(token.1.bodies[0].contains("<Cname>a.example.com</Cname>"))
 }
+
+///|
+async test "秒级复制 RTC：?rtc 带规则 ID，开／关只换 Status，缺规则 ID 本地拒" {
+  let (client, stub) = extra_stub_client()
+  client.put_bucket_rtc("demo", "r1", true)
+  assert_eq(stub.verbs[0], "PUT")
+  assert_true(stub.urls[0].contains("rtc"))
+  assert_true(stub.bodies[0].contains("<RTC><Status>enabled</Status></RTC>"))
+  assert_true(stub.bodies[0].contains("<ID>r1</ID>"))
+  client.put_bucket_rtc("demo", "r1", false)
+  assert_true(stub.bodies[1].contains("<RTC><Status>disabled</Status></RTC>"))
+  let mut rejected = false
+  client.put_bucket_rtc("demo", "", true) catch {
+    @error.BadParam(_) => rejected = true
+    _ => ()
+  }
+  assert_true(rejected)
+  assert_eq(stub.urls.length(), 2)
+}

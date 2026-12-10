@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.25.0`
-> 当前公开面：130 个 `Client::` 方法（0.25.0，2026-12-09 现读）
+> 本仓版本：`mldong/moon-oss@0.25.1`
+> 当前公开面：130 个 `Client::` 方法（0.25.1，2026-12-10 现读）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -111,9 +111,11 @@
 ## 5. 与 Go v1.6.1 的全量对照（2026-12-09 现读）
 
 口径：拉 `aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1` 源码树，扫 `oss/api_op_*.go` 里全部
-`func (c *Client) Xxx(` ＝ **164 个官方方法**；本仓公开面从 `oss/pkg.generated.mbti` 现读
-＝ **85 个 `Client::` 方法**。逐名比对后：**12 个只是命名不同（已覆盖）**，**90 个真缺口**。
-（另有一处语义差：官方 `ListObjects`＝V1，本仓 `list_objects` 走的是 V2，V1 未实现。）
+`func (c *Client) Xxx(` ＝ **164 个官方方法**；本仓公开面按**该日时点**从 `oss/pkg.generated.mbti`
+现读＝ **85 个 `Client::` 方法**。逐名比对后：**12 个只是命名不同（已覆盖）**，**90 个真缺口**。
+（另有一处语义差：官方 `ListObjects`＝V1，本仓 `list_objects` 走的是 V2。）
+**本节是 0.21.1 时点的快照**：0.22.0–0.25.0 又补了 45 个方法（B1 7＋B2 两批 33＋进阶读侧 5），
+现读公开面 130——缺口数要按文首那行与 §5.2 各组「已补齐」标注重算，别直接拿下面这 90 减 85。
 
 ### 5.1 已覆盖但命名不同（12）
 
@@ -134,7 +136,7 @@
 | G2 处理与管道（5） | `ProcessObject` `AsyncProcessObject` `InvokeOperation` `WriteGetObjectResponse` `DoDataPipeLineAction` | 前两项可测（`x-oss-process` 持久化）；后三项要开通数据管道／FC 访问点 | 前两项归 B2，后三项不纳入 |
 | G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | **G3 前四项已补齐（0.23.0）；HttpsConfig 两件待下批** |
 | G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | **已补齐（0.23.0）：账号级读写均可用，已现读** |
-| G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | **已补齐（0.24.0）：配额写侧因账号未开记 NA** |
+| G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | **已补齐（0.24.0）：配额写侧因账号未开记 NA；RTC 走离线件（`bucket_misc_test.mbt`，真桶需已有复制规则）** |
 | G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | **已补齐（0.24.0）：样式/区域/位置真桶绿** |
 | G7 访问点 AccessPoint（19） | `CreateAccessPoint` `ListAccessPoints` `GetAccessPoint` `DeleteAccessPoint` `Get/Put/DeleteAccessPointPolicy` `Get/Put/DeleteAccessPointPublicAccessBlock` `Create/Get/Delete/ListAccessPointsForObjectProcess` `Get/PutAccessPointConfigForObjectProcess` `Get/Put/DeleteAccessPointPolicyForObjectProcess` | 要账户开通访问点且区域支持；多数只能离线件 | B3 |
 | G8 WORM/对象锁（11） | `InitiateBucketWorm` `AbortBucketWorm` `CompleteBucketWorm` `ExtendBucketWorm` `GetBucketWorm` `Get/PutBucketObjectWormConfiguration` `Get/PutObjectRetention` `Get/PutObjectLegalHold` | 要合规 Retention 能力；写侧一次性不可逆，只能离线件＋读侧探针 | B3 |

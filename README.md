@@ -10,6 +10,17 @@ OSS 的 S3 兼容层与原生协议不是同一套形状：兼容层的对象写
 
 ## 装法
 
+先取源码（想在本仓里跑测试与示例就要这一步；只想在别的工程里用它，直接看下面三条 `moon add`）：
+
+```bash
+git clone https://github.com/mldong/moon-oss
+```
+
+> **clone 本仓的开发者不要执行下面三条 `moon add`**：依赖已写进本仓 `moon.mod`，`moon check` /
+> `moon test` 会自动解析；在仓根跑 `moon add mldong/moon-oss` 反而会悄悄给自己添一条自引用 import。
+
+把 moon-oss 当**依赖**的消费工程，在自己的 MoonBit 工程里照这三条装（还没有工程就先 `moon new` 一个）：
+
 ```bash
 moon add mldong/moon-oss
 moon add mldong/moon-hutool
@@ -20,13 +31,9 @@ moon add moonbitlang/async
 `@transport` 或 `async` 相关的代码在 `moon check` 时会报 `package ... is not imported`。
 版本号不用手写，`moon add` 会从注册表解析。
 
-这三条是给把 moon-oss 当**依赖**的消费工程用的；clone 本仓的开发者不用执行——依赖已写进
-本仓 `moon.mod`，`moon check` / `moon test` 会自动解析。在仓根跑 `moon add mldong/moon-oss`
-反而会悄悄给自己添一条自引用 import。
-
-把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致。末行
-`moonbitlang/async` 只在写 `async test` 或起 async 入口时需要——`Client` 上的操作方法都是
-async 的）：
+把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致。`@utf8` 是下文
+示例编码请求体用的，末行 `moonbitlang/async` 只在写 `async test` 或起 async 入口时需要——
+`Client` 上的操作方法都是 async 的）：
 
 ```moonbit
 import {
@@ -35,6 +42,7 @@ import {
   "mldong/moon-oss/config" @ossconfig,
   "mldong/moon-oss/error" @osserror,
   "mldong/moon-hutool/http" @transport,
+  "moonbitlang/core/encoding/utf8" @utf8,
   "moonbitlang/async",
 }
 
@@ -146,7 +154,7 @@ moon run --target wasm examples/hello
 
 ```moonbit
 /// 桩：记请求、回最小应答。测试侧专用，不随包发布。
-struct StubBody {
+priv struct StubBody {
   data : Bytes
   mut sent : Bool
   mut closed : Bool
@@ -179,7 +187,7 @@ fn verb_text(verb : @transport.Method) -> String {
   }
 }
 
-struct Stub {
+priv struct Stub {
   sent : Array[String]
 }
 
@@ -239,6 +247,8 @@ grep -c 'SKIP IS NOT A PASS' wasm-test.txt   # 必须是 0
 <https://help.aliyun.com/zh/oss/>；写侧桶建议单独建一个，别与读侧对象混用。
 缺凭据时它打印 `SKIP IS NOT A PASS` 而不是静默通过，CI 里出现这行直接判红：**退出码仍是 0、
 `Total tests` 仍把跳过算成通过**，只有上面那条 `grep` 能判死。
+**没有 OSS 账号时到不了绿**：离线件会全绿、`Total tests` 一样是满的，但写侧与真桶腿会打 SKIP 行，
+上面那条 `grep` 必然非 0。那是缺凭据的预期结果，不是仓库坏了；要看真实判据就配上五个变量再跑一遍。
 真桶腿打的是公网端点，首跑可能间歇红在 `oss network: timeout`（位置不固定，复跑即绿是常态）；
 本地跑红了先原样复跑一次再查代码，CI 侧同一档最多重试 3 次、次数进 run summary。
 CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
@@ -320,7 +330,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 存储配额（`?quota`） | `get/put/delete_bucket_storage_quota` | 已实现（账号未开配额能力，真桶回 403 `BucketStorageQuotaDisabled`，记 NA） |
 | 覆盖写规则（`?overwriteConfig`） | `get/put/delete_bucket_overwrite_config` | 已实现（写读删真桶绿） |
 | 自定义日志字段（`?userDefinedLogFieldsConfig`） | `get/put/delete_user_defined_log_fields_config` | 已实现（写读删真桶绿） |
-| 秒级复制 RTC（`?rtc`） | `put_bucket_rtc`（按复制规则 ID 开／关） | 已实现（需已有复制规则，离线件） |
+| 秒级复制 RTC（`?rtc`） | `put_bucket_rtc`（按复制规则 ID 开／关） | 已实现（离线件；真桶需已有复制规则） |
 | 图片样式（`?style`） | `put_style` `get_style` `list_style` `delete_style` | 已实现（写读列删真桶绿） |
 | 地域清单（`?regions`） | `describe_regions` | 已实现（真桶回 36 条） |
 | 复制位置与进度 | `get_bucket_replication_location` `get_bucket_replication_progress` | 已实现（位置真桶回 61 条；进度需已有规则） |

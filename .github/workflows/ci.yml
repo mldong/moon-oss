@@ -38,7 +38,8 @@ jobs:
       # 12-01 从 102 抬到 115：请求层重试（RetryPolicy/with_retry 桩测 12 条 + 真桶冒烟 1 条）；再抬到 129：SelectObject 官方帧协议解码器、CRC 校验、JSON 档与参数归一（离线 15 条 + 真桶 CSV/JSON 两条）；再抬到 141：图片处理 image 包（钉形与非法分支 9 条、入口桩测 3 条、真桶 resize+webp 1 条）；再抬到 155：桶配置写侧真桶档（Issues #4，11 族写读还原 + 建删桶/版本控制 + 跨桶复制 + 账户级 NA 说明，14 条）；再抬到 156：复制删除文档钉形。
       # 12-09 抬到 168：B1 对象面补齐——get_object_meta／seal_append_object／clean_restored_object／
       # option_object／list_objects_v1／list_object_versions／create_select_object_meta（离线 8 条 + 真桶 4 条）。
-      EXPECTED_TESTS: "198"
+      # 12-10 抬到 199：B2 两批与进阶读侧落地（0.23.0–0.25.0）；同日补 put_bucket_rtc 的离线件——它原本零测试。
+      EXPECTED_TESTS: "199"
     steps:
       - uses: actions/checkout@v5
 

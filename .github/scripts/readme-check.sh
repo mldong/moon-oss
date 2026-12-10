@@ -12,6 +12,11 @@ REPO=$(pwd -W 2>/dev/null || pwd)
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/moonoss-readme-check.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
+# README 自带 import 块的自洽闸（12-10）：代码块用到的 @alias 必须在「装法」块里声明过。
+# 下面那段 python 为了让抽出来的代码能编译，会按用法自己补 import——先不跑这一条，
+# README 少写哪一行就永远测不出来（@utf8 的缺口正是这么漏的）。
+python "$REPO/.github/scripts/readme-import-check.py" "$REPO"
+
 CHECK="$WORK/readme_check"
 mkdir -p "$CHECK"
 
