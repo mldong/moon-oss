@@ -241,6 +241,10 @@ moon test --target wasm 2>&1 | tee wasm-test.txt
 grep -c 'SKIP IS NOT A PASS' wasm-test.txt   # 必须是 0
 ```
 
+> 上面两条是 POSIX 写法；Windows 在 Git Bash 里跑（PowerShell / cmd 没有 `tee`、`grep`）。
+> 不想装 Git Bash 就分两步：`moon test --target wasm > wasm-test.txt 2>&1`，
+> 再 `Select-String -Path wasm-test.txt -Pattern 'SKIP IS NOT A PASS' | Measure-Object`。
+
 用例分两档：离线件与真桶冒烟档。真桶档读 `OSS_AK`、`OSS_SK`、`OSS_BUCKET`、`OSS_REGION`、
 `OSS_WRITE_BUCKET` 五个环境变量（最后一件是桶配置写侧专用的测试桶，与读侧的对象桶分开）。
 这五个值都来自你自己的阿里云账号——开通 OSS、建桶、生成 AK/SK 见
@@ -249,6 +253,8 @@ grep -c 'SKIP IS NOT A PASS' wasm-test.txt   # 必须是 0
 `Total tests` 仍把跳过算成通过**，只有上面那条 `grep` 能判死。
 **没有 OSS 账号时到不了绿**：离线件会全绿、`Total tests` 一样是满的，但写侧与真桶腿会打 SKIP 行，
 上面那条 `grep` 必然非 0。那是缺凭据的预期结果，不是仓库坏了；要看真实判据就配上五个变量再跑一遍。
+**本机已经配着 `OSS_*` 的话**：这些用例会直接用它们打真实端点（读侧会真列举、真读写对象），不会跳。
+只想跑离线档就先 `unset OSS_AK OSS_SK OSS_BUCKET OSS_REGION`（cmd 里是逐条 `set OSS_AK=`），再跑同一条命令。
 真桶腿打的是公网端点，首跑可能间歇红在 `oss network: timeout`（位置不固定，复跑即绿是常态）；
 本地跑红了先原样复跑一次再查代码，CI 侧同一档最多重试 3 次、次数进 run summary。
 CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数；`README 代码块`、生成接口
@@ -256,7 +262,8 @@ CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数�
 `.mooncakes/mldong/moon-oss/` 目录跑同一条 `moon test --target wasm`，验证装到的这一代
 （离线档不需要凭据）。
 
-那三道闸在 clone 里可以照跑（脚本在 `.github/scripts/`，不进发布包）：
+那三道闸在 clone 里可以照跑（脚本在 `.github/scripts/`，不进发布包；同样要在 Git Bash 里跑，
+PowerShell / cmd 跑不了这两条 `bash`）：
 
 ```bash
 export MOON_HOME=<你的 moon 安装目录>
@@ -287,9 +294,9 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 
 ## 开发进度
 
-排法按消费方需要什么，不按协议里有什么。状态词：**已实现**（有公开件且真桶跑过）、
-**部分实现**（子集真桶跑过，其余只有离线件）、**待开发**（公开面里零命中）、
-**不适用**（协议里没这一族）。
+排法按消费方需要什么，不按协议里有什么。状态词：**已实现**（有公开件；真桶读数，或只有离线件／真桶 NA 的原因，都写在括号里）、
+**已实现（离线件）**（有公开件与离线用例，真桶未覆盖，原因见括号）、**部分实现**（子集真桶跑过，其余只有离线件）、
+**待开发**（公开面里零命中）、**不适用**（协议里没这一族）。
 
 | 要的那一格 | 本 SDK 的件 | 状态 |
 |---|---|---|
@@ -315,7 +322,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 对象元数据（`HEAD ?objectMeta`） | `get_object_meta`（ETag／大小／可访问时间／版本号／CRC64／转储时间） | 已实现 |
 | 列出版本（含删除标记） | `list_object_versions`（`?versions`，键标记＋版本标记成对翻页） | 已实现（离线件；真桶需多版本桶） |
 | ListObjects V1 | `list_objects_v1`（`marker`／`NextMarker` 续页，与 V2 并存） | 已实现 |
-| 追加写封存 | `seal_append_object`（`?seal&position=N`，N 为期望对象长度） | 已实现（账户未开通 SealAppendable，真桶记 NA） |
+| 追加写封存 | `seal_append_object`（`?seal&position=N`，N 为期望对象长度） | 已实现（离线件；真桶 NA，账户未开通 SealAppendable） |
 | 清理解冻副本 | `clean_restored_object`（`?cleanRestoredObject`） | 已实现（离线件；需已解冻对象） |
 | CORS 预检 | `option_object`（`OPTIONS` ＋ `Origin`／`Access-Control-Request-Method`） | 已实现（离线件；需桶 CORS 规则） |
 | 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 已实现 |
