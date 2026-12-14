@@ -18,28 +18,25 @@ trap 'rm -rf "$WORK"' EXIT
 python "$REPO/.github/scripts/readme-import-check.py" "$REPO"
 
 CHECK="$WORK/readme_check"
-mkdir -p "$CHECK"
-
-{
-  echo 'members = ['
-  echo "  \"$REPO\","
-  echo '  "./readme_check",'
-  echo ']'
-} > "$WORK/moon.work"
+ENTRY="$WORK/readme_entry"
+mkdir -p "$CHECK" "$ENTRY"
 
 VERSION=$(sed -nE 's/^version = "([^"]+)".*/\1/p' moon.mod | head -1)
 ASYNC=$(sed -nE 's/.*"moonbitlang\/async@([^"]+)".*/\1/p' moon.mod | head -1)
 HUTOOL=$(sed -nE 's/.*"mldong\/moon-hutool@([^"]+)".*/\1/p' moon.mod | head -1)
-{
-  echo 'name = "mldong/readme_check"'
-  echo 'version = "0.0.0"'
-  echo 'preferred_target = "wasm"'
-  echo 'import {'
-  echo "  \"mldong/moon-oss@$VERSION\","
-  echo "  \"moonbitlang/async@$ASYNC\","
-  echo "  \"mldong/moon-hutool@$HUTOOL\","
-  echo '}'
-} > "$CHECK/moon.mod"
+for pair in "readme_check:$CHECK" "readme_entry:$ENTRY"; do
+  name=${pair%%:*}; dir=${pair#*:}
+  {
+    echo "name = \"mldong/$name\""
+    echo 'version = "0.0.0"'
+    echo 'preferred_target = "wasm"'
+    echo 'import {'
+    echo "  \"mldong/moon-oss@$VERSION\","
+    echo "  \"moonbitlang/async@$ASYNC\","
+    echo "  \"mldong/moon-hutool@$HUTOOL\","
+    echo '}'
+  } > "$dir/moon.mod"
+done
 
 python - "$REPO" "$CHECK" <<'PY'
 import io, os, re, sys
@@ -95,7 +92,38 @@ text = (
 )
 io.open(os.path.join(check, "moon.pkg"), "w", encoding="utf-8", newline="\n").write(text)
 print("extracted %d block(s), imports %d" % (len(blocks), len(entries)))
+
+# 「最小用法」里的 async 入口骨架（0.25.3 补的可执行入口形状）也真编译：
+# 只进 import 自洽闸、不进编译闸的话，文档块会烂在先。
+entry = next((b for b in re.findall(r"```moonbit\n(.*?)\n```", src, re.S)
+              if b.lstrip().startswith("async fn main")), None)
+edir = os.path.join(os.path.dirname(check), "readme_entry")
+if entry and os.path.isdir(edir):
+    io.open(os.path.join(edir, "main.mbt"), "w",
+            encoding="utf-8", newline="\n").write(entry + "\n")
+    eentries = []
+    for alias, pkg in ALIASES + RUNTIME:
+        if ("@" + alias + ".") in entry:
+            eentries.append('  "%s" @%s,' % (pkg, alias))
+    if any(tok in entry for tok in ("async test", "await ", "@async.")):
+        eentries.append('  "moonbitlang/async",')
+    etext = (
+        "import {" + "\n" + "\n".join(eentries) + "\n"
+        + "}\n\n"
+        + "pkgtype(kind: " + Q + "executable" + Q + ")\n\n"
+        + "supported_targets = " + Q + "wasm+native" + Q + "\n"
+    )
+    io.open(os.path.join(edir, "moon.pkg"), "w", encoding="utf-8", newline="\n").write(etext)
+    print("entry block: async fn main, imports %d" % len(eentries))
 PY
+
+{
+  echo 'members = ['
+  echo "  \"$REPO\","
+  echo '  "./readme_check",'
+  if [ -f "$ENTRY/main.mbt" ]; then echo '  "./readme_entry",'; fi
+  echo ']'
+} > "$WORK/moon.work"
 
 cd "$WORK"
 log=$(moon test --target wasm -j 1 ./readme_check 2>&1) || true
@@ -110,4 +138,19 @@ if printf '%s' "$log" | grep -q "failed: 0"; then
 else
   echo "README CHECK FAIL" >&2
   exit 1
+fi
+
+# 入口骨架块：真编译（不跑，跑起来会打公网端点）
+if [ -f "$ENTRY/main.mbt" ]; then
+  elog=$(moon build --target wasm ./readme_entry 2>&1) || {
+    printf '%s\n' "$elog" | tail -20
+    echo "README CHECK FAIL: 「最小用法」的 async 入口骨架编译不过" >&2
+    exit 1
+  }
+  if [ "$(printf '%s\n' "$elog" | bash "$REPO/.github/scripts/own-warn.sh")" != "0" ]; then
+    printf '%s\n' "$elog" | grep -B2 -A 8 "Warning" | head -40
+    echo "README CHECK FAIL: async 入口骨架有本仓警告（零警告口径下这是错误）" >&2
+    exit 1
+  fi
+  echo "README ENTRY PASS（async 入口骨架真编译）"
 fi

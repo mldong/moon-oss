@@ -14,7 +14,11 @@ OSS 的 S3 兼容层与原生协议不是同一套形状：兼容层的对象写
 
 ```bash
 git clone https://github.com/mldong/moon-oss
+cd moon-oss && moon update
 ```
+
+`moon update` 刷新注册表索引；跳过它时，本地索引陈旧会把 `moon check` 报成
+`module was not found in the registry`——那是索引旧了，不是依赖没上架。
 
 > **clone 本仓的开发者不要执行下面三条 `moon add`**：依赖已写进本仓 `moon.mod`，`moon check` /
 > `moon test` 会自动解析；在仓根跑 `moon add mldong/moon-oss` 反而会悄悄给自己添一条自引用 import。
@@ -32,8 +36,8 @@ moon add moonbitlang/async
 版本号不用手写，`moon add` 会从注册表解析。
 
 把要用的包写进消费工程的 `moon.pkg`（别名可按自己习惯改，下面与本文示例一致。`@utf8` 是下文
-示例编码请求体用的，末行 `moonbitlang/async` 只在写 `async test` 或起 async 入口时需要——
-`Client` 上的操作方法都是 async 的）：
+示例编码请求体用的，末行 `moonbitlang/async` 只在写 `async test` 时需要——`Client` 上的操作
+方法都是 async 的；入口写成 `async fn main`（见下节）时别带这一行，带了会报 `unused_package`）：
 
 ```moonbit
 import {
@@ -118,6 +122,32 @@ async test "Client 的调用形状：坏参数在本地就被拒，请求不会�
 }
 ```
 
+上面三段都是 `test`。要真发请求得把 `Client` 放进程序入口：`moon.pkg` 里加一行
+`pkgtype(kind: "executable")`（现成样本见 `examples/hello/moon.pkg`），入口写成 `async fn main`——
+照「装法」那份 import 块（不带 `moonbitlang/async` 那行）再加下面这段，就能编译、能跑：
+
+```moonbit
+async fn main {
+  let credentials = @ossauth.Credentials::new("ak-example", "sk-example") catch {
+    err => abort(err.text())
+  }
+  let config = @ossconfig.Config::new(
+    "https://oss-cn-zhangjiakou.aliyuncs.com",
+    "cn-zhangjiakou",
+    credentials,
+  ) catch {
+    err => abort(err.text())
+  }
+  let client = @sdk.Client::new(config, @transport.AsyncHttpTransport::new())
+  let listing = client.list_objects("demo-bucket") catch {
+    err => abort(err.text())
+  }
+  for o in listing.objects {
+    println(o.key)
+  }
+}
+```
+
 时钟是入参而不是内部取 `now()`：这样"请求→签名"整条链能被钉成一份可复现的样本，
 出问题时分得清是签名算错还是时钟漂移。真请求走 `Client` 上那些方法，它们自己读时钟。
 
@@ -125,7 +155,9 @@ async test "Client 的调用形状：坏参数在本地就被拒，请求不会�
 
 所有公开方法都 `raise @osserror.OssError`，四臂各有含义：`BadParam`（参数在本地就被拒）、
 `Network`（没连上）、`BadResponse`（2xx 但回包缺必需字段）、`Service`（服务端拒绝，带
-status／`Code`／message／`x-oss-request-id`）。`text()` 把它拼成一行不含凭据的读数；
+status／`Code`／message／`x-oss-request-id`）。`text()` 把它拼成一行不含凭据的读数——只有
+`status Code: message` 三样，request id 得从 `ServiceError.request_id` 取（HEAD 这类无响应体的
+请求 `Code`／message 为空，`text()` 只剩 `404 : `）；
 要按臂分别处理就在 `catch` 里按构造器匹配（上例 `err` 的类型就是 `@osserror.OssError`）。
 
 `Client` 上的操作方法都是 async 的，调用形状就是上面第三段：参数不合法在本地就被

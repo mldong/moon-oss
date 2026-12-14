@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.25.2`
-> 当前公开面：130 个 `Client::` 方法（0.25.2，2026-12-13 复核；方法集与 0.25.1 相同）
+> 本仓版本：`mldong/moon-oss@0.25.3`
+> 当前公开面：130 个 `Client::` 方法（0.25.3，2026-12-14 复核；方法集与 0.25.1 相同）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
