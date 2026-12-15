@@ -10,7 +10,7 @@ OSS 的 S3 兼容层与原生协议不是同一套形状：兼容层的对象写
 
 ## 装法
 
-先取源码（想在本仓里跑测试与示例就要这一步；只想在别的工程里用它，直接看下面三条 `moon add`）：
+先取源码（想在本仓源码树里跑测试与示例就要这一步；只装了包的消费工程不用 clone，按下面三条 `moon add` 装完，测试与示例在 `.mooncakes/mldong/moon-oss/` 里也能跑，见下文）：
 
 ```bash
 git clone https://github.com/mldong/moon-oss
@@ -124,7 +124,7 @@ async test "Client 的调用形状：坏参数在本地就被拒，请求不会�
 
 上面三段都是 `test`。要真发请求得把 `Client` 放进程序入口：`moon.pkg` 里加一行
 `pkgtype(kind: "executable")`（现成样本见 `examples/hello/moon.pkg`），入口写成 `async fn main`——
-照「装法」那份 import 块（不带 `moonbitlang/async` 那行）再加下面这段，就能编译、能跑：
+照「装法」那份 import 块（不带 `moonbitlang/async` 那行）再加下面这段，就能编译；这里用的是示例凭据与 `demo-bucket`，真运行会去请求端点并因凭据无效报错，换成自己的凭据与桶名才会成功：
 
 ```moonbit
 async fn main {
@@ -293,9 +293,11 @@ CI 的 verify job 同时跑 `wasm` 与 `native` 两档，并断言用例条数�
 与零告警也各有一道闸。只装了包、没 clone 仓的消费工程，也可以进
 `.mooncakes/mldong/moon-oss/` 目录跑同一条 `moon test --target wasm`，验证装到的这一代
 （离线档不需要凭据）。
+本地要验 native 档，把命令里的 `--target wasm` 换成 `--target native`（需要系统 C 编译器，
+Windows 没装 MSVC 时失败；两档的权威读数在 CI）。
 
 那三道闸在 clone 里可以照跑（脚本在 `.github/scripts/`，不进发布包；同样要在 Git Bash 里跑，
-PowerShell / cmd 跑不了这两条 `bash`）：
+PowerShell / cmd 跑不了这两条 `bash`；脚本里用 `python` 跑 README import 自检与抽块，本机要有 `python`）：
 
 ```bash
 export MOON_HOME=<你的 moon 安装目录>
