@@ -60,7 +60,12 @@ pub async fn Client::put_bytes_resumable(
   }
   let mut upload_id = resume_upload_id
   let mut offset = resume_offset
-  let parts = resume_parts
+  // 复制一份再追加：直接改调用方传入的数组会让并发的两次调用共享同一份分片清单，
+  // 也会把调用方持有的状态对象悄悄改掉。
+  let parts : Array[(Int32, String)] = []
+  for pair in resume_parts {
+    parts.push(pair)
+  }
   if upload_id.is_empty() {
     upload_id = self.create_multipart_upload(bucket, key, content_type~)
   }

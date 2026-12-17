@@ -62,11 +62,43 @@ pub fn TransferManager::state(self : TransferManager) -> TransferState {
 }
 
 ///|
+/// manager 只有一个续传槽位（`slot`），并发 `upload` 会共享同一份 `parts` 数组并互相覆盖
+/// 会话状态。按 manager 的槽位身份挂包级串行闸，同一 manager 上的 `upload` 排队执行；
+/// 不动结构体字段，公开面与生成接口逐字不变。
+priv struct TransferGate {
+  slot : Array[TransferState]
+  mu : @async.Mutex
+}
+
+///|
+priv struct TransferGates {
+  rows : Array[TransferGate]
+}
+
+///|
+let transfer_gates : TransferGates = { rows: [], }
+
+///|
+fn TransferManager::gate_of(self : TransferManager) -> TransferGate {
+  for row in transfer_gates.rows {
+    if physical_equal(row.slot, self.slot) {
+      return row
+    }
+  }
+  let row : TransferGate = { slot: self.slot, mu: @async.Mutex(), }
+  transfer_gates.rows.push(row)
+  row
+}
+
+///|
 pub async fn TransferManager::upload(
   self : TransferManager,
   key : String,
   data : Bytes,
 ) -> ResumeUpload raise @error.OssError {
+  let gate = self.gate_of()
+  gate.mu.acquire()
+  defer gate.mu.release()
   let current = self.slot[0]
   let outcome = self.client.put_bytes_resumable(
     self.bucket,
