@@ -12,7 +12,7 @@
 pub(all) struct RequestToSign {
   /// 大写的 HTTP 动词，如 "GET"／"PUT"
   verb : String
-  /// 规范化后的资源路径：vhost 风格下是 "/<编码后的键>"，服务级是 "/"
+  /// 规范化后的资源路径：服务级是 "/"、桶级是 "/<桶>/"、对象级是 "/<桶>/<编码后的键>"
   canonical_uri : String
   /// 查询参数（未编码的原值）。V4 与 V1 的关键差别就在这条上，见 `canonical_query_string`
   query : Array[(String, String)]

@@ -8,6 +8,7 @@ pub async fn Client::restore_object(
   days~ : Int32 = 1,
   tier~ : String = "",
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
   if days < 1 {
     raise @error.BadParam("restore days must be positive")
   }

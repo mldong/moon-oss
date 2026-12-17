@@ -23,6 +23,7 @@ pub async fn Client::create_select_object_meta(
   overwrite_if_exists~ : Bool = false,
   enable_payload_crc~ : Bool = false,
 ) -> SelectMeta raise @error.OssError {
+  require_object_target(bucket, key)
   let kind = format.to_lower()
   if kind != "csv" && kind != "json" {
     raise @error.BadParam(

@@ -27,3 +27,20 @@ test "transfer manager seeds empty state and restores a given state" {
   assert_eq(restored.state().offset, 204800)
   assert_eq(restored.state().parts.length(), 2)
 }
+
+///|
+test "transfer manager state and restore copy parts arrays" {
+  let client = tm_client() catch { _ => abort("client must build") }
+  let source = TransferState::{
+    upload_id: "upload-1",
+    offset: 102400,
+    parts: [(1, "etag-a")],
+  }
+  let restored = TransferManager::restore(client, "b", source)
+  source.parts.push((2, "etag-b"))
+  assert_eq(restored.state().parts.length(), 1)
+  let snapshot = restored.state()
+  snapshot.parts.push((3, "etag-c"))
+  assert_eq(restored.state().parts.length(), 1)
+  assert_eq(restored.state().parts[0].0, 1)
+}

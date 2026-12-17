@@ -20,6 +20,8 @@ pub async fn Client::upload_part_copy(
   copy_source_if_modified_since~ : String = "",
   copy_source_if_unmodified_since~ : String = "",
 ) -> UploadPartCopyResult raise @error.OssError {
+  require_object_target(source_bucket, source_key)
+  require_object_target(bucket, key)
   check_part_number(part_number)
   if upload_id.is_empty() {
     raise @error.BadParam("upload id is required")

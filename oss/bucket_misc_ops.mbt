@@ -418,7 +418,13 @@ pub async fn Client::delete_style(
 pub async fn Client::describe_regions(
   self : Client,
 ) -> Array[RegionInfo] raise @error.OssError {
-  let response = request(self, "GET", "", query=[("regions", "")])
+  let response = request(
+    self,
+    "GET",
+    "",
+    query=[("regions", "")],
+    service_level=true,
+  )
   let body = response_body_text(response.body, response.status)
   let regions : Array[RegionInfo] = []
   for section in xml_sections(body, "RegionInfo") {

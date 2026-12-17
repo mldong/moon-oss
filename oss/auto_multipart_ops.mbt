@@ -13,14 +13,16 @@ pub async fn Client::put_bytes_auto(
   compute_md5~ : Bool = false,
   progress~ : ((Int32, Int32) -> Unit)? = None,
 ) -> PutObjectResult raise @error.OssError {
+  require_object_target(bucket, key)
+  reject_crlf("content_type", content_type)
   if part_size <= 0 || threshold <= 0 {
     raise @error.BadParam("part_size and threshold must be positive")
   }
-  if part_size < 102400 {
-    raise @error.BadParam("OSS part_size must be at least 102400 bytes")
-  }
   if data.length() <= threshold {
     return self.put_object(bucket, key, data, content_type~, compute_md5~)
+  }
+  if part_size < 102400 {
+    raise @error.BadParam("OSS part_size must be at least 102400 bytes")
   }
   let upload_id = self.create_multipart_upload(bucket, key, content_type~)
   let parts : Array[(Int32, String)] = []
@@ -39,6 +41,7 @@ pub async fn Client::put_bytes_auto(
         upload_id,
         part_number,
         data[offset:end].to_owned(),
+        compute_md5~,
       )
       parts.push((part_number, etag))
       part_number = part_number + 1

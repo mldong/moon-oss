@@ -12,6 +12,26 @@
 /// 重试（`Client::with_retry` 配置，默认关）：循环包的是**签名+发送**这一段——每次重发
 /// 重新读时钟重签，不复用上一次的 Authorization；可重试档与永不重发的边界见 retry.mbt
 /// 头注。重发前把上一条的应答体读尽（连接池只收读尽的线），再按退避等一轮。
+fn require_bucket(bucket : String) -> Unit raise @error.OssError {
+  if bucket.is_empty() {
+    raise @error.BadParam("bucket must not be empty")
+  }
+}
+
+///|
+fn require_object_target(
+  bucket : String,
+  key : String,
+) -> Unit raise @error.OssError {
+  if bucket.is_empty() {
+    raise @error.BadParam("bucket must not be empty")
+  }
+  if key.is_empty() {
+    raise @error.BadParam("object key must not be empty")
+  }
+}
+
+///|
 async fn request(
   client : Client,
   verb : String,
@@ -20,7 +40,11 @@ async fn request(
   query~ : Array[(String, String)] = [],
   extra_headers~ : Array[(String, String)] = [],
   body~ : @transport.RequestBody = @transport.RequestBody::Empty,
+  service_level~ : Bool = false,
 ) -> @transport.Response raise @error.OssError {
+  if !service_level && bucket.is_empty() {
+    raise @error.BadParam("bucket must not be empty")
+  }
   let config = client.config
   let extra_headers = match config.credentials().security_token() {
     Some(token) => extra_headers + [("x-oss-security-token", token)]

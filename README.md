@@ -301,7 +301,7 @@ PowerShell / cmd 跑不了这两条 `bash`；脚本里用 `python` 跑 README im
 
 ```bash
 export MOON_HOME=<你的 moon 安装目录>
-bash .github/scripts/readme-check.sh          # 本节与上两节的代码块真编译真跑
+bash .github/scripts/readme-check.sh          # 最小用法/对象/图片 test 块真编译真跑；async 入口骨架只真编译
 bash .github/scripts/readme-package-check.sh  # 按「装法」装注册表那代再跑一遍
 moon info --target wasm && git diff --exit-code -- '*pkg.generated.mbti'
 ```
@@ -356,7 +356,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 对象元数据（`HEAD ?objectMeta`） | `get_object_meta`（ETag／大小／可访问时间／版本号／CRC64／转储时间） | 已实现 |
 | 列出版本（含删除标记） | `list_object_versions`（`?versions`，键标记＋版本标记成对翻页） | 已实现（离线件；真桶需多版本桶） |
 | ListObjects V1 | `list_objects_v1`（`marker`／`NextMarker` 续页，与 V2 并存） | 已实现 |
-| 追加写封存 | `seal_append_object`（`?seal&position=N`，N 为期望对象长度） | 已实现（离线件；真桶 NA，账户未开通 SealAppendable） |
+| 追加写封存 | `seal_append_object`（`?seal&position=N`，N 为期望对象长度） | 已实现（离线件＋真桶探针 NA：账户未开通 SealAppendable） |
 | 清理解冻副本 | `clean_restored_object`（`?cleanRestoredObject`） | 已实现（离线件；需已解冻对象） |
 | CORS 预检 | `option_object`（`OPTIONS` ＋ `Origin`／`Access-Control-Request-Method`） | 已实现（离线件；需桶 CORS 规则） |
 | 桶基础 | `create_bucket` `delete_bucket` `bucket_exists` | 已实现 |
@@ -366,7 +366,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 策略公开态（`?policyStatus`） | `get_bucket_policy_status`（无策略时服务端回 404 `NoSuchBucketPolicy`） | 已实现 |
 | 访问跟踪（`?accessmonitor`） | `get_bucket_access_monitor` `put_bucket_access_monitor` | 已实现（写读还原真桶绿） |
 | 归档直读（`?bucketArchiveDirectRead`） | `get_bucket_archive_direct_read` `put_bucket_archive_direct_read` | 已实现（写读还原真桶绿） |
-| 公共访问阻断（`?publicAccessBlock`） | 桶级 `get/put/delete_bucket_public_access_block`；账号级 `get/put/delete_public_access_block` | 已实现（账号级只读真桶绿；桶级写读删离线件） |
+| 公共访问阻断（`?publicAccessBlock`） | 桶级 `get/put/delete_bucket_public_access_block`；账号级 `get/put/delete_public_access_block` | 已实现（桶级写读删真桶绿；账号级读真桶绿，写删离线件未真跑） |
 | HTTPS 配置（`?httpsConfig`） | `get_bucket_https_config` `put_bucket_https_config`（TLS 版本＋可选加密套件） | 已实现（写读真桶绿） |
 | 存储配额（`?quota`） | `get/put/delete_bucket_storage_quota` | 已实现（账号未开配额能力，真桶回 403 `BucketStorageQuotaDisabled`，记 NA） |
 | 覆盖写规则（`?overwriteConfig`） | `get/put/delete_bucket_overwrite_config` | 已实现（写读删真桶绿） |
@@ -382,10 +382,10 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 访问点清单（`?accessPoint`） | `list_access_points` | 已实现（空表真桶绿） |
 | 冗余转换清单（`?redundancyTransition`） | `list_bucket_data_redundancy_transition` | 已实现（空表真桶绿） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
-| 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运） | 已实现 |
+| 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运均带阈值/进度回调） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
 | 图片处理（`x-oss-process`） | `image` 包构造器＋`get_object` / `presigned_get_url` 的 `process~` | 已实现 |
-| STS 临时凭据（`x-oss-security-token`） | `Credentials::with_security_token`（请求头与预签名查询串） | 部分实现 |
+| STS 临时凭据（`x-oss-security-token`） | `Credentials::with_security_token`（请求头、预签名查询串、PostObject 表单字段与 policy 条件） | 部分实现（缺 STS 凭据真桶） |
 
 完整对标台账（官方基线、P0–P3、逐项证据）：[PARITY.md](PARITY.md)。
 

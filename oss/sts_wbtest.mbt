@@ -11,4 +11,21 @@ test "presigned URLs carry the sts token in the query" {
     _ => abort("presign must work with an sts token")
   }
   assert_true(url.contains("security-token=token-1"))
+  let plain_credentials = @auth.Credentials::new("ak", "sk") catch {
+    _ => abort("plain credentials must build")
+  }
+  let plain_config = @config.Config::new(
+    "https://oss-cn-hangzhou.aliyuncs.com", "cn-hangzhou", plain_credentials,
+  ) catch {
+    _ => abort("plain config must build")
+  }
+  let plain_client = Client::new(
+    plain_config,
+    @transport.AsyncHttpTransport::new(),
+  )
+  let plain_url = plain_client.presigned_get_url("b", "k") catch {
+    _ => abort("plain presign must work")
+  }
+  assert_true(!plain_url.contains("security-token="))
+  assert_true(url != plain_url)
 }

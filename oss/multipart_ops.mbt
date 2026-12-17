@@ -29,6 +29,8 @@ pub async fn Client::create_multipart_upload(
   metadata~ : Array[(String, String)] = [],
   storage_class~ : String = "",
 ) -> String raise @error.OssError {
+  require_object_target(bucket, key)
+  validate_object_headers(content_type~, metadata~, storage_class~)
   let response = request(
     self,
     "POST",
@@ -65,6 +67,7 @@ pub async fn Client::upload_part(
   content_md5~ : String = "",
   compute_md5~ : Bool = false,
 ) -> String raise @error.OssError {
+  require_object_target(bucket, key)
   check_part_number(part_number)
   if upload_id.is_empty() {
     raise @error.BadParam("upload id is required")
@@ -101,6 +104,10 @@ pub async fn Client::list_parts(
   upload_id : String,
   part_number_marker~ : Int32 = 0,
 ) -> PartPage raise @error.OssError {
+  require_object_target(bucket, key)
+  if upload_id.is_empty() {
+    raise @error.BadParam("upload id is required")
+  }
   let query : Array[(String, String)] = [("uploadId", upload_id)]
   if part_number_marker > 0 {
     query.push(("part-number-marker", part_number_marker.to_string()))
@@ -133,6 +140,10 @@ pub async fn Client::complete_multipart_upload(
   upload_id : String,
   parts : Array[(Int32, String)],
 ) -> String raise @error.OssError {
+  require_object_target(bucket, key)
+  if upload_id.is_empty() {
+    raise @error.BadParam("upload id is required")
+  }
   if parts.is_empty() {
     raise @error.BadParam("complete needs at least one part")
   }
@@ -158,6 +169,10 @@ pub async fn Client::abort_multipart_upload(
   key : String,
   upload_id : String,
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
+  if upload_id.is_empty() {
+    raise @error.BadParam("upload id is required")
+  }
   let response = request(self, "DELETE", bucket, key~, query=[
     ("uploadId", upload_id),
   ])

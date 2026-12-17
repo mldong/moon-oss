@@ -13,7 +13,7 @@ pub(all) struct BucketListing {
 pub async fn Client::list_buckets(
   self : Client,
 ) -> BucketListing raise @error.OssError {
-  let response = request(self, "GET", "")
+  let response = request(self, "GET", "", service_level=true)
   let body = response_body_text(response.body, response.status)
   BucketListing::{ names: xml_all(body, "Name"), body, }
 }

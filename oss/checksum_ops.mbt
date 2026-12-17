@@ -51,6 +51,7 @@ pub async fn Client::object_crc64(
   bucket : String,
   key : String,
 ) -> String? raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "HEAD", bucket, key~)
   discard_body(response)
   header_of(response.headers, "x-oss-hash-crc64ecma")

@@ -19,8 +19,8 @@ pub(all) struct Config {
 }
 
 ///|
-/// `endpoint` 接受带或不带 scheme 两种写法；带 `//` 或路径尾巴的直接拒——
-/// 那类输入十有八九是把控制台的"访问域名"整串粘了过来。
+/// `endpoint` 接受带或不带 scheme 两种写法；主机名不接受路径尾巴、端口或 IPv6
+/// 方括号（`:` 会被拒）——路径尾巴十有八九是把控制台的“访问域名”整串粘了过来。
 pub fn Config::new(
   endpoint : String,
   region : String,
@@ -44,9 +44,10 @@ pub fn Config::new(
     None => trimmed
     Some(cut) => trimmed[cut + 3:trimmed.length()].to_owned()
   }
-  let host = match rest.find("/") {
-    None => rest
-    Some(cut) => rest[0:cut].to_owned()
+  let host = if rest.contains("/") {
+    raise @error.BadParam("endpoint must not contain a path: " + endpoint)
+  } else {
+    rest
   }
   if host.is_empty() || host.contains(" ") || host.contains(":") {
     raise @error.BadParam("endpoint host is not usable: " + host)

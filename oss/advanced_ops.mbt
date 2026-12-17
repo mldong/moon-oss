@@ -9,6 +9,7 @@ pub async fn Client::process_object(
   key : String,
   process : String,
 ) -> ProcessResult raise @error.OssError {
+  require_object_target(bucket, key)
   if process.is_empty() {
     raise @error.BadParam("process_object needs a process expression")
   }
@@ -87,7 +88,13 @@ pub async fn Client::get_meta_query_status(
 pub async fn Client::list_access_points(
   self : Client,
 ) -> Array[AccessPointInfo] raise @error.OssError {
-  let response = request(self, "GET", "", query=[("accessPoint", "")])
+  let response = request(
+    self,
+    "GET",
+    "",
+    query=[("accessPoint", "")],
+    service_level=true,
+  )
   let body = response_body_text(response.body, response.status)
   let points : Array[AccessPointInfo] = []
   for section in xml_sections(body, "AccessPoint") {

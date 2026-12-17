@@ -40,7 +40,8 @@ jobs:
       # option_object／list_objects_v1／list_object_versions／create_select_object_meta（离线 8 条 + 真桶 4 条）。
       # 12-10 抬到 199：B2 两批与进阶读侧落地（0.23.0–0.25.0）；同日补 put_bucket_rtc 的离线件——它原本零测试。
       # 12-17 抬到 202：TransferManager 同实例并发、put_bytes_resumable 不改写调用方数组、STS 请求头带令牌三条回归。
-      EXPECTED_TESTS: "202"
+      # 12-17 二轮抬到 209：空目标/续传状态校验、同 manager 闸串行与换键清状态、状态深拷贝、PostObject STS、compute_md5 分片、空 key/bucket 拦截。
+      EXPECTED_TESTS: "209"
     steps:
       - uses: actions/checkout@v5
 

@@ -11,6 +11,7 @@ pub async fn Client::get_object_meta(
   bucket : String,
   key : String,
 ) -> ObjectMeta raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "HEAD", bucket, key~, query=[("objectMeta", "")])
   discard_body(response)
   ObjectMeta::{
@@ -42,6 +43,7 @@ pub async fn Client::seal_append_object(
   key : String,
   position~ : Int64,
 ) -> SealResult raise @error.OssError {
+  require_object_target(bucket, key)
   if position < 0L {
     raise @error.BadParam("seal position must be non-negative")
   }
@@ -65,6 +67,7 @@ pub async fn Client::clean_restored_object(
   bucket : String,
   key : String,
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(
     self,
     "POST",
@@ -88,12 +91,16 @@ pub async fn Client::option_object(
   request_method : String,
   request_headers~ : String = "",
 ) -> CorsPreflight raise @error.OssError {
+  require_object_target(bucket, key)
   if origin.is_empty() {
     raise @error.BadParam("option_object needs an origin")
   }
   if request_method.is_empty() {
     raise @error.BadParam("option_object needs a request method")
   }
+  reject_crlf("origin", origin)
+  reject_crlf("request_method", request_method)
+  reject_crlf("request_headers", request_headers)
   let headers : Array[(String, String)] = [
     ("origin", origin),
     ("access-control-request-method", request_method),

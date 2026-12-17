@@ -20,6 +20,14 @@ pub async fn Client::put_object(
   if_none_match~ : String = "",
   forbid_overwrite~ : Bool = false,
 ) -> PutObjectResult raise @error.OssError {
+  require_object_target(bucket, key)
+  validate_object_headers(
+    content_type~,
+    metadata~,
+    acl~,
+    storage_class~,
+    content_md5~,
+  )
   if compute_md5 && !content_md5.is_empty() {
     raise @error.BadParam("content_md5 and compute_md5 are mutually exclusive")
   }
@@ -59,6 +67,8 @@ pub async fn Client::get_object(
   if_unmodified_since~ : String = "",
   process~ : String = "",
 ) -> ObjectData raise @error.OssError {
+  require_object_target(bucket, key)
+  reject_crlf("range", range)
   let extra = conditional_headers(
     if_match~,
     if_none_match~,
@@ -101,6 +111,7 @@ pub async fn Client::stat_object(
   if_modified_since~ : String = "",
   if_unmodified_since~ : String = "",
 ) -> ObjectStat raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(
     self,
     "HEAD",
@@ -132,6 +143,7 @@ pub async fn Client::delete_object(
   key : String,
   if_match~ : String = "",
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(
     self,
     "DELETE",
@@ -160,6 +172,15 @@ pub async fn Client::copy_object(
   copy_source_if_modified_since~ : String = "",
   copy_source_if_unmodified_since~ : String = "",
 ) -> CopyResult raise @error.OssError {
+  require_object_target(source_bucket, source_key)
+  require_object_target(bucket, key)
+  validate_object_headers(metadata~, storage_class~)
+  reject_crlf("copy_source_if_match", copy_source_if_match)
+  reject_crlf("copy_source_if_none_match", copy_source_if_none_match)
+  reject_crlf("copy_source_if_modified_since", copy_source_if_modified_since)
+  reject_crlf(
+    "copy_source_if_unmodified_since", copy_source_if_unmodified_since,
+  )
   let source = "/" +
     source_bucket +
     "/" +
@@ -184,6 +205,26 @@ pub async fn Client::copy_object(
   )
   let body = response_body_text(response.body, response.status)
   CopyResult::{ etag: or_empty(xml_first(body, "ETag")), body, }
+}
+
+///|
+fn validate_object_headers(
+  content_type~ : String = "",
+  metadata~ : Array[(String, String)] = [],
+  acl~ : String = "",
+  storage_class~ : String = "",
+  content_md5~ : String = "",
+  copy_source~ : String = "",
+) -> Unit raise @error.OssError {
+  reject_crlf("content_type", content_type)
+  reject_crlf("acl", acl)
+  reject_crlf("storage_class", storage_class)
+  reject_crlf("content_md5", content_md5)
+  reject_crlf("copy_source", copy_source)
+  for pair in metadata {
+    reject_crlf("metadata key", pair.0)
+    reject_crlf("metadata value", pair.1)
+  }
 }
 
 ///|
@@ -246,6 +287,10 @@ fn conditional_headers(
       "if_modified_since and if_unmodified_since are mutually exclusive",
     )
   }
+  reject_crlf("if_match", if_match)
+  reject_crlf("if_none_match", if_none_match)
+  reject_crlf("if_modified_since", if_modified_since)
+  reject_crlf("if_unmodified_since", if_unmodified_since)
   let headers : Array[(String, String)] = []
   if !if_match.is_empty() {
     headers.push(("if-match", if_match))
@@ -279,6 +324,10 @@ fn copy_source_conditional_headers(
       "copy source if_modified_since and if_unmodified_since are mutually exclusive",
     )
   }
+  reject_crlf("copy_source if_match", if_match)
+  reject_crlf("copy_source if_none_match", if_none_match)
+  reject_crlf("copy_source if_modified_since", if_modified_since)
+  reject_crlf("copy_source if_unmodified_since", if_unmodified_since)
   let headers : Array[(String, String)] = []
   if !if_match.is_empty() {
     headers.push(("x-oss-copy-source-if-match", if_match))

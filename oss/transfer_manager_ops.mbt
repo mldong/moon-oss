@@ -7,8 +7,18 @@ pub(all) struct TransferState {
 }
 
 ///|
+fn copy_pairs(parts : Array[(Int32, String)]) -> Array[(Int32, String)] {
+  let out : Array[(Int32, String)] = []
+  for pair in parts {
+    out.push(pair)
+  }
+  out
+}
+
+///|
 /// 持有策略与状态的传输管理器：超过 `threshold` 自动分片、按 `part_size` 切片、
 /// 每片回调 `progress`；失败后会话不 abort，状态留在对象里，下一次 `upload` 自动续传。
+/// 单槽位只跟踪一个键：换键时旧续传状态会被丢弃，不把它套到新对象上。
 pub struct TransferManager {
   client : Client
   bucket : String
@@ -46,19 +56,29 @@ pub fn TransferManager::restore(
   threshold~ : Int32 = 8388608,
   progress~ : ((Int32, Int32) -> Unit)? = None,
 ) -> TransferManager {
+  let restored = TransferState::{
+    upload_id: state.upload_id,
+    offset: state.offset,
+    parts: copy_pairs(state.parts),
+  }
   TransferManager::{
     client,
     bucket,
     part_size,
     threshold,
     progress,
-    slot: [state],
+    slot: [restored],
   }
 }
 
 ///|
 pub fn TransferManager::state(self : TransferManager) -> TransferState {
-  self.slot[0]
+  let current = self.slot[0]
+  TransferState::{
+    upload_id: current.upload_id,
+    offset: current.offset,
+    parts: copy_pairs(current.parts),
+  }
 }
 
 ///|
@@ -68,6 +88,8 @@ pub fn TransferManager::state(self : TransferManager) -> TransferState {
 priv struct TransferGate {
   slot : Array[TransferState]
   mu : @async.Mutex
+  mut refs : Int32
+  mut key : String
 }
 
 ///|
@@ -79,15 +101,55 @@ priv struct TransferGates {
 let transfer_gates : TransferGates = { rows: [], }
 
 ///|
-fn TransferManager::gate_of(self : TransferManager) -> TransferGate {
+priv struct TransferGateLease {
+  gate : TransferGate
+  mut acquired : Bool
+}
+
+///|
+fn TransferManager::lease_gate(self : TransferManager) -> TransferGateLease {
   for row in transfer_gates.rows {
     if physical_equal(row.slot, self.slot) {
-      return row
+      row.refs += 1
+      let lease : TransferGateLease = { gate: row, acquired: false, }
+      return lease
     }
   }
-  let row : TransferGate = { slot: self.slot, mu: @async.Mutex(), }
-  transfer_gates.rows.push(row)
-  row
+  let gate : TransferGate = {
+    slot: self.slot,
+    mu: @async.Mutex(),
+    refs: 1,
+    key: "",
+  }
+  transfer_gates.rows.push(gate)
+  let lease : TransferGateLease = { gate, acquired: false, }
+  lease
+}
+
+///|
+async fn TransferGateLease::wait(self : TransferGateLease) -> Unit noraise {
+  self.gate.mu.acquire()
+  self.acquired = true
+}
+
+///|
+fn TransferGateLease::release(self : TransferGateLease) -> Unit {
+  if self.acquired {
+    self.gate.mu.release()
+  }
+  self.gate.refs -= 1
+  if self.gate.refs == 0 && self.gate.slot[0].upload_id.is_empty() {
+    let rows = transfer_gates.rows
+    let mut found = -1
+    for i in 0..<rows.length() {
+      if physical_equal(rows[i].slot, self.gate.slot) {
+        found = i
+      }
+    }
+    if found >= 0 {
+      rows.remove(found) |> ignore
+    }
+  }
 }
 
 ///|
@@ -96,9 +158,15 @@ pub async fn TransferManager::upload(
   key : String,
   data : Bytes,
 ) -> ResumeUpload raise @error.OssError {
-  let gate = self.gate_of()
-  gate.mu.acquire()
-  defer gate.mu.release()
+  require_object_target(self.bucket, key)
+  let lease = self.lease_gate()
+  defer lease.release()
+  lease.wait()
+  let gate = lease.gate
+  if !gate.key.is_empty() && gate.key != key {
+    self.slot[0] = TransferState::{ upload_id: "", offset: 0, parts: [], }
+  }
+  gate.key = key
   let current = self.slot[0]
   let outcome = self.client.put_bytes_resumable(
     self.bucket,
@@ -115,7 +183,7 @@ pub async fn TransferManager::upload(
     self.slot[0] = TransferState::{
       upload_id: outcome.resume_upload_id,
       offset: outcome.resume_offset,
-      parts: outcome.resume_parts,
+      parts: copy_pairs(outcome.resume_parts),
     }
   } else {
     self.slot[0] = TransferState::{ upload_id: "", offset: 0, parts: [], }
@@ -131,12 +199,25 @@ pub async fn TransferManager::download(
   key : String,
   chunk_size~ : Int32 = 8388608,
 ) -> ObjectData raise @error.OssError {
+  require_object_target(self.bucket, key)
   if chunk_size <= 0 {
     raise @error.BadParam("chunk_size must be positive")
   }
   let head = self.client.stat_object(self.bucket, key)
   if head.size <= chunk_size.to_int64() || head.size <= 0L {
-    return self.client.get_object(self.bucket, key)
+    let whole = self.client.get_object(self.bucket, key)
+    match self.progress {
+      Some(report) => {
+        let total = if whole.content_length > 0L {
+          whole.content_length
+        } else {
+          head.size
+        }
+        report(total.to_int(), total.to_int())
+      }
+      None => ()
+    }
+    return whole
   }
   let merged : Array[Byte] = []
   let mut first : ObjectData? = None
@@ -157,6 +238,10 @@ pub async fn TransferManager::download(
     }
     merged.append(part.body.to_array())
     start = end + 1L
+    match self.progress {
+      Some(report) => report(start.to_int(), head.size.to_int())
+      None => ()
+    }
   }
   match first {
     None => self.client.get_object(self.bucket, key)
@@ -183,6 +268,8 @@ pub async fn TransferManager::copy_to(
   threshold~ : Int32 = 8388608,
   part_size~ : Int32 = 8388608,
 ) -> String raise @error.OssError {
+  require_object_target(self.bucket, source_key)
+  require_object_target(dest_bucket, dest_key)
   if part_size <= 0 || threshold <= 0 {
     raise @error.BadParam("part_size and threshold must be positive")
   }
@@ -194,7 +281,14 @@ pub async fn TransferManager::copy_to(
       dest_bucket,
       dest_key,
     )
+    match self.progress {
+      Some(report) => report(head.size.to_int(), head.size.to_int())
+      None => ()
+    }
     return copied.etag
+  }
+  if part_size < 102400 {
+    raise @error.BadParam("OSS part_size must be at least 102400 bytes")
   }
   let upload_id = self.client.create_multipart_upload(dest_bucket, dest_key)
   let parts : Array[(Int32, String)] = []
@@ -233,6 +327,27 @@ pub async fn TransferManager::copy_to(
     parts.push((number, etag))
     number = number + 1
     start = end + 1L
+    match self.progress {
+      Some(report) => report(start.to_int(), head.size.to_int())
+      None => ()
+    }
   }
-  self.client.complete_multipart_upload(dest_bucket, dest_key, upload_id, parts)
+  let completed : Result[String, @error.OssError] = Ok(
+    self.client.complete_multipart_upload(
+      dest_bucket, dest_key, upload_id, parts,
+    ),
+  ) catch {
+    err => {
+      let _ = self.client.abort_multipart_upload(
+        dest_bucket, dest_key, upload_id,
+      ) catch {
+        _ => ()
+      }
+      Err(err)
+    }
+  }
+  match completed {
+    Ok(etag) => etag
+    Err(err) => raise err
+  }
 }

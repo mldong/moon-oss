@@ -55,6 +55,7 @@ fn Client::presigned_url(
   content_type~ : String = "",
   process~ : String = "",
 ) -> String raise @error.OssError {
+  require_object_target(bucket, key)
   let config = self.config
   // STS 令牌走查询串：OSS 预签名的 V4 查询签名把 `security-token` 计入规范查询块。
   let token_query : Array[(String, String)] = match

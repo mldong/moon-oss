@@ -2,8 +2,8 @@
 
 > 协议基线：[OSS API 参考](https://help.aliyun.com/zh/oss/developer-reference/)
 > 参考实现：`aliyun/alibabacloud-oss-go-sdk-v2@v1.6.1`（2026-10-16）；交叉核对 Java `3.18.5`（2026-01-30）
-> 本仓版本：`mldong/moon-oss@0.25.5`
-> 当前公开面：130 个 `Client::` 方法（0.25.5，2026-12-17 复核；方法集与 0.25.1 相同）
+> 本仓版本：`mldong/moon-oss@0.25.6`
+> 当前公开面：130 个 `Client::` 方法（0.25.6，2026-12-17 复核；方法集与 0.25.1 相同）
 > 状态：按基线逐行复核，证据列指向测试文件与真桶读数日期
 
 ## 1. 当前公开面
@@ -72,8 +72,8 @@
 
 | ID | 能力 | 状态 | 备注 |
 |---|---|---|---|
-| OSS-SEC-001 | STS 临时凭据（`x-oss-security-token`） | 部分实现 | 请求头 + 预签名查询串（`security-token`）都已接；缺 STS 凭据未真桶 |
-| OSS-CNV-001 | 传输管理器（上传/下载/跨桶搬运） | `TransferManager::upload` `download` `copy_to`（持阈值/进度/续传状态） | 真桶已验证 | 2026-10-24 真桶绿：分片上传+进度、分片 Range 下载拼接、跨桶分片复制 |
+| OSS-SEC-001 | STS 临时凭据（`x-oss-security-token`） | 部分实现 | 请求头 + 预签名查询串（`security-token`）+ PostObject 表单字段与 policy 条件都已接；缺 STS 凭据未真桶 |
+| OSS-CNV-001 | 传输管理器（上传/下载/跨桶搬运）：`TransferManager::upload` `download` `copy_to`（持阈值/进度/续传状态） | 真桶已验证 | 2026-10-24 真桶绿：分片上传+进度、分片 Range 下载拼接、跨桶分片复制 |
 | OSS-CNV-002 | TransferManager / 分页器 / 重试策略 | 已实现 | 翻页器、进度回调（`progress~`）、断点续传（`put_bytes_resumable`）、`TransferManager` 上传/分片下载/跨桶搬运均已落且真桶绿（`live_extra_test.mbt` 三条「真桶·…」腿）；请求层重试已落：`RetryPolicy`＋`Client::with_retry`（默认关闭；可重试＝传输层 `Network`/`Timeout` 与 408/429/5xx，`POST` 与流式体永不重发；指数退避＋封顶＋可选抖动，等待与随机源显式注入；耗尽的最终错误带尝试次数）——重发/退避语义钉在离线桩测（`retry_test.mbt`），真桶腿开着策略走通（`live_object_test.mbt`「重试策略开着走通」） |
 
 ### P3 · 可选模块
@@ -83,6 +83,49 @@
 | OSS-EXT-001 | 图片处理（`x-oss-process` image/style） | 已实现 | `image` 扩展包：`ImageProcess::new().resize/crop/rotate/quality/format/auto_orient/style().text()`；`get_object(process~)`、`presigned_get_url(process~)`。2026-12-01 真桶绿：1x1 PNG 上 `resize,w_1,h_1` 与 `format,webp` 各取一次（webp 回 `image/webp`）；构造器输出逐字对齐官方示例（resize `p_50`、crop 起点/九宫格），越界与未知值构造期拒。范围：不做本地转码；水印/二维码/文档处理/LiveChannel 不覆盖；crop 的 g_face/g_auto（需 IMM 绑定）与相对质量明确不做 |
 | OSS-EXT-002 | LiveChannel | 未开始 | 独立产品线 |
 | OSS-EXT-003 | Vectors / Tables / AI VibeFlow | 未开始 | 独立产品线，不计入存储 SDK |
+
+### P2 · B2/B3 已落地项（逐项；其余 B2/B3 操作按 §5.2 组表暂缓）
+
+| 官方操作 | 我们的方法 | 状态 | 证据/备注 |
+|---|---|---|---|
+| GetBucketStat | `get_bucket_stat` | 真桶已验证 | 真桶读数见 `live_extra_test.mbt` B2 腿（storage/objects/mpu） |
+| GetBucketPolicyStatus | `get_bucket_policy_status` | 已实现 | 离线件；真桶接口可读 |
+| GetBucketAccessMonitor | `get_bucket_access_monitor` | 真桶已验证 | 写读还原真桶绿 |
+| PutBucketAccessMonitor | `put_bucket_access_monitor` | 真桶已验证 | 同上 |
+| GetBucketHttpsConfig | `get_bucket_https_config` | 真桶已验证 | 写读 TLS 两档真桶绿 |
+| PutBucketHttpsConfig | `put_bucket_https_config` | 真桶已验证 | 同上 |
+| GetBucketPublicAccessBlock | `get_bucket_public_access_block` | 真桶已验证 | 桶级写读删真桶绿 |
+| PutBucketPublicAccessBlock | `put_bucket_public_access_block` | 真桶已验证 | 同上 |
+| DeleteBucketPublicAccessBlock | `delete_bucket_public_access_block` | 真桶已验证 | 同上 |
+| GetPublicAccessBlock | `get_public_access_block` | 真桶已验证 | 账号级读真桶绿 |
+| PutPublicAccessBlock | `put_public_access_block` | 已实现 | 离线件；账号级写未真跑 |
+| DeletePublicAccessBlock | `delete_public_access_block` | 已实现 | 离线件；账号级删未真跑 |
+| GetBucketArchiveDirectRead | `get_bucket_archive_direct_read` | 真桶已验证 | 写读还原真桶绿 |
+| PutBucketArchiveDirectRead | `put_bucket_archive_direct_read` | 真桶已验证 | 同上 |
+| GetBucketStorageQuota | `get_bucket_storage_quota` | 已实现 | 真桶 403 `BucketStorageQuotaDisabled` 记 NA |
+| PutBucketStorageQuota | `put_bucket_storage_quota` | 已实现 | 离线件；账号未开配额 |
+| DeleteBucketStorageQuota | `delete_bucket_storage_quota` | 已实现 | 离线件；账号未开配额 |
+| GetBucketOverwriteConfig | `get_bucket_overwrite_config` | 真桶已验证 | 写读删真桶绿 |
+| PutBucketOverwriteConfig | `put_bucket_overwrite_config` | 真桶已验证 | 同上 |
+| DeleteBucketOverwriteConfig | `delete_bucket_overwrite_config` | 真桶已验证 | 同上 |
+| GetUserDefinedLogFieldsConfig | `get_user_defined_log_fields_config` | 真桶已验证 | 写读删真桶绿 |
+| PutUserDefinedLogFieldsConfig | `put_user_defined_log_fields_config` | 真桶已验证 | 同上 |
+| DeleteUserDefinedLogFieldsConfig | `delete_user_defined_log_fields_config` | 真桶已验证 | 同上 |
+| PutBucketRtc | `put_bucket_rtc` | 已实现 | 离线件；真桶需已有复制规则 |
+| PutStyle | `put_style` | 真桶已验证 | 写读列删真桶绿 |
+| GetStyle | `get_style` | 真桶已验证 | 同上 |
+| ListStyle | `list_style` | 真桶已验证 | 同上 |
+| DeleteStyle | `delete_style` | 真桶已验证 | 同上 |
+| DescribeRegions | `describe_regions` | 真桶已验证 | 真桶回 36 条 |
+| GetBucketReplicationLocation | `get_bucket_replication_location` | 真桶已验证 | 真桶回 61 条 |
+| GetBucketReplicationProgress | `get_bucket_replication_progress` | 已实现 | 离线件；真桶需已有复制规则 |
+| CreateCnameToken | `create_cname_token` | 已实现 | 离线件；真桶需域名归属校验 |
+| GetCnameToken | `get_cname_token` | 已实现 | 离线件；真桶需域名归属校验 |
+| ProcessObject | `process_object` | 已实现 | 离线件＋真桶 405 记 NA |
+| GetBucketWorm | `get_bucket_worm` | 真桶已验证 | 未建锁回 `None`，真桶绿 |
+| GetMetaQueryStatus | `get_meta_query_status` | 真桶已验证 | 未开通回 `None`，真桶绿 |
+| ListAccessPoints | `list_access_points` | 真桶已验证 | 空表真桶绿 |
+| ListBucketDataRedundancyTransition | `list_bucket_data_redundancy_transition` | 真桶已验证 | 空表真桶绿 |
 
 ## 3. 不适用/边界
 
@@ -133,8 +176,8 @@
 |---|---|---|---|
 | G1 对象面补齐（6） | `GetObjectMeta` `SealAppendObject` `CleanRestoredObject` `OptionObject` `CreateSelectObjectMeta` `ListObjectVersions` | 前四项本机桶可测；后两项需对象（Select）／多版本桶 | B1 |
 | G2 处理与管道（5） | `ProcessObject` `AsyncProcessObject` `InvokeOperation` `WriteGetObjectResponse` `DoDataPipeLineAction` | 前两项可测（`x-oss-process` 持久化）；后三项要开通数据管道／FC 访问点 | 前两项归 B2，后三项不纳入 |
-| G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | **G3 前四项已补齐（0.23.0）；HttpsConfig 两件待下批** |
-| G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | **已补齐（0.23.0）：账号级读写均可用，已现读** |
+| G3 桶统计与安全态（6） | `GetBucketStat` `GetBucketPolicyStatus` `GetBucketAccessMonitor` `PutBucketAccessMonitor` `GetBucketHttpsConfig` `PutBucketHttpsConfig` | 全部可测（写侧走专用测试桶） | **G3 六项已全部补齐：前四项 0.23.0，HttpsConfig 两件写读真桶绿** |
+| G4 公共访问阻断（6） | `GetBucketPublicAccessBlock` `PutBucketPublicAccessBlock` `DeleteBucketPublicAccessBlock` `GetPublicAccessBlock` `PutPublicAccessBlock` `DeletePublicAccessBlock` | 桶级可测；账号级三个要账号管理员权限 | **已补齐（0.23.0）：桶级写读删真桶绿；账号级读真桶绿，写删未真跑（离线件）** |
 | G5 桶配置补齐（12） | `GetBucketArchiveDirectRead` `PutBucketArchiveDirectRead` `GetBucketStorageQuota` `PutBucketStorageQuota` `DeleteBucketStorageQuota` `GetBucketOverwriteConfig` `PutBucketOverwriteConfig` `DeleteBucketOverwriteConfig` `GetUserDefinedLogFieldsConfig` `PutUserDefinedLogFieldsConfig` `DeleteUserDefinedLogFieldsConfig` `PutBucketRtc` | 均可测（写侧专用桶，RTC 记 NA 或 disable 档） | **已补齐（0.24.0）：配额写侧因账号未开记 NA；RTC 走离线件（`bucket_misc_test.mbt`，真桶需已有复制规则）** |
 | G6 样式/区域/复制/CNAME 令牌（9） | `PutStyle` `GetStyle` `ListStyle` `DeleteStyle` `DescribeRegions` `GetBucketReplicationLocation` `GetBucketReplicationProgress` `CreateCnameToken` `GetCnameToken` | 样式四件可测；区域与复制两件可测；CNAME 令牌要域名 | **已补齐（0.24.0）：样式/区域/位置真桶绿** |
 | G7 访问点 AccessPoint（19） | `CreateAccessPoint` `ListAccessPoints` `GetAccessPoint` `DeleteAccessPoint` `Get/Put/DeleteAccessPointPolicy` `Get/Put/DeleteAccessPointPublicAccessBlock` `Create/Get/Delete/ListAccessPointsForObjectProcess` `Get/PutAccessPointConfigForObjectProcess` `Get/Put/DeleteAccessPointPolicyForObjectProcess` | 要账户开通访问点且区域支持；多数只能离线件 | B3 |
@@ -148,7 +191,8 @@
 - **B1 对象面补完（7 项）—— 已完成**（0.22.0，2026-12-09）：G1 六件＋`ListObjects` V1 全部落地，
   离线 8 条＋真桶 4 条；`seal_append_object` 因账户未开 SealAppendable 记 NA。
 - **B2 桶级配置补完**（33 项：G3+G4+G5+G6）：一条 JSON/XML 读写链，写侧沿用「写→读回→还原」
-  与 `cooldown_retry`；账号级三项（G4 的 `*PublicAccessBlock`）先按离线件＋真桶 403 读数落档。
+  与 `cooldown_retry`；桶级 G4 写读删真桶绿，账号级 `get_public_access_block` 真桶读绿，
+  `put/delete_public_access_block` 保留离线件未真跑。
 - **B3 企业能力**（46 项：G7–G11）：全部要账户级开通或计费，先出离线件＋读侧探针，
   写侧记 NA 并在 README 进度表逐条标注。
 - **B4 处理与管道**（3 项）：`InvokeOperation`/`WriteGetObjectResponse`/`DoDataPipeLineAction` 属数据管道与 FC 产品线，不纳入；`ProcessObject`/`AsyncProcessObject` 两件随 B2 一起做。
@@ -172,7 +216,7 @@
 | `?cloudboxes` | 403 AccessDenied | 无云盒，记 NA |
 | `?accessPoint`（服务级） | 200 | 账号支持访问点，可继续 |
 | `?regions`（服务级） | 200 | 可读 |
-| `?publicAccessBlock`（账号级） | 200 | 可读写（读写都有权限） |
+| `?publicAccessBlock`（账号级） | 200 | 只读真桶绿；写删保留离线件未真跑 |
 
 ### 5.5 按"CI 可测"收口（2026-12-09，owner 口径）
 

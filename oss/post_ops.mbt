@@ -23,6 +23,7 @@ pub async fn Client::post_object(
   if key.is_empty() {
     raise @error.BadParam("post_object key must not be empty")
   }
+  require_bucket(bucket)
   if expires_sec <= 0L {
     raise @error.BadParam("post_object expires_sec must be positive")
   }
@@ -57,6 +58,7 @@ pub async fn Client::post_object(
     "/" +
     region +
     "/oss/aliyun_v4_request"
+  let security_token = self.config.credentials().security_token().unwrap_or("")
   let policy_json = post_policy_document(
     bucket~,
     key~,
@@ -69,6 +71,7 @@ pub async fn Client::post_object(
     signature_version~,
     timestamp~,
     credential~,
+    security_token~,
   )
   let policy = @base64.encode(
     @utf8.encode(policy_json.clamped_view()).exact_view(),
@@ -86,6 +89,9 @@ pub async fn Client::post_object(
     let signature = self.config.credentials().post_policy_signature(policy)
     fields.push(("OSSAccessKeyId", self.config.credentials().access_key()))
     fields.push(("Signature", signature))
+  }
+  if !security_token.is_empty() {
+    fields.push(("x-oss-security-token", security_token))
   }
   if !content_type.is_empty() {
     fields.push(("Content-Type", content_type))
@@ -211,11 +217,17 @@ fn post_policy_document(
   signature_version~ : String,
   timestamp~ : String,
   credential~ : String,
+  security_token~ : String = "",
 ) -> String raise @error.OssError {
   let conditions : Array[String] = [
     "[\"eq\",\"$key\"," + json_quote(key) + "]",
     "[\"eq\",\"$bucket\"," + json_quote(bucket) + "]",
   ]
+  if !security_token.is_empty() {
+    conditions.push(
+      "[\"eq\",\"$x-oss-security-token\"," + json_quote(security_token) + "]",
+    )
+  }
   if signature_version == "v4" {
     conditions.push(
       "[\"eq\",\"$x-oss-signature-version\",\"OSS4-HMAC-SHA256\"]",

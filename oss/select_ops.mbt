@@ -193,6 +193,7 @@ async fn select_post(
   process : String,
   document : String,
 ) -> SelectAnswer raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(
     client,
     "POST",

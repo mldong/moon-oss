@@ -673,13 +673,8 @@ async test "真桶·一条式上传：超过阈值自动分片并合完" {
         let got = client.get_object(bucket, key) catch {
           err => fail("get after auto upload: " + err.text())
         }
-        if got.body.length() != payload.length() {
-          fail(
-            "auto upload size mismatch: " +
-            got.body.length().to_string() +
-            " != " +
-            payload.length().to_string(),
-          )
+        if got.body != payload {
+          fail("auto upload content mismatch")
         }
         "no-error"
       } catch {
@@ -878,15 +873,10 @@ async test "真桶·断点续传：先传第一片，再带状态续完" {
       let got = client.get_object(bucket, key) catch {
         err => fail("get after resume: " + err.text())
       }
-      let ok = got.body.length() == payload.length()
+      let ok = got.body == payload
       extra_cleanup(client, bucket, [key])
       if !ok {
-        fail(
-          "resume size mismatch: " +
-          got.body.length().to_string() +
-          " != " +
-          payload.length().to_string(),
-        )
+        fail("resume content mismatch")
       }
     }
   }
@@ -923,7 +913,7 @@ async test "真桶·TransferManager：自动分片上传并清空状态" {
       let got = client.get_object(bucket, key) catch {
         err => fail("get after manager upload: " + err.text())
       }
-      let ok = got.body.length() == payload.length() && seen.length() >= 2
+      let ok = got.body == payload && seen.length() >= 2
       extra_cleanup(client, bucket, [key])
       if !ok {
         fail("manager upload mismatch")
@@ -958,8 +948,8 @@ async test "真桶·TransferManager 下载与跨桶搬运" {
         let downloaded = manager.download(src, chunk_size=102400) catch {
           err => fail("download: " + err.text())
         }
-        if downloaded.body.length() != payload.length() {
-          fail("download size mismatch")
+        if downloaded.body != payload {
+          fail("download content mismatch")
         }
         let _ = manager.copy_to(
           src,
@@ -973,8 +963,8 @@ async test "真桶·TransferManager 下载与跨桶搬运" {
         let copied = client.get_object(bucket, dst) catch {
           err => fail("get copied: " + err.text())
         }
-        if copied.body.length() != payload.length() {
-          fail("copied size mismatch")
+        if copied.body != payload {
+          fail("copied content mismatch")
         }
         "no-error"
       } catch {

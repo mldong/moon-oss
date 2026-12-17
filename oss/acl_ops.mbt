@@ -21,6 +21,8 @@ pub async fn Client::put_object_acl(
   key : String,
   acl : String,
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
+  reject_crlf("acl", acl)
   if acl.is_empty() {
     raise @error.BadParam("acl value is required")
   }
@@ -36,6 +38,7 @@ pub async fn Client::get_object_acl(
   bucket : String,
   key : String,
 ) -> ObjectAcl raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "GET", bucket, key~, query=[("acl", "")])
   let body = response_body_text(response.body, response.status)
   parse_acl(body)

@@ -18,6 +18,8 @@ pub async fn Client::put_symlink(
   storage_class~ : String = "",
   acl~ : String = "",
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
+  reject_crlf("target", target)
   if target.is_empty() {
     raise @error.BadParam("put_symlink needs a target key")
   }
@@ -43,6 +45,7 @@ pub async fn Client::get_symlink(
   bucket : String,
   key : String,
 ) -> SymlinkInfo raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "GET", bucket, key~, query=[("symlink", "")])
   discard_body(response)
   SymlinkInfo::{

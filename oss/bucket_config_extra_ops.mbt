@@ -169,7 +169,13 @@ pub async fn Client::delete_bucket_public_access_block(
 pub async fn Client::get_public_access_block(
   self : Client,
 ) -> Bool raise @error.OssError {
-  let response = request(self, "GET", "", query=[("publicAccessBlock", "")])
+  let response = request(
+    self,
+    "GET",
+    "",
+    query=[("publicAccessBlock", "")],
+    service_level=true,
+  )
   let body = response_body_text(response.body, response.status)
   public_access_block_of(body)
 }
@@ -185,6 +191,7 @@ pub async fn Client::put_public_access_block(
     "PUT",
     "",
     query=[("publicAccessBlock", "")],
+    service_level=true,
     extra_headers=[("content-type", "application/xml")],
     body=@transport.RequestBody::Bytes(
       @utf8.encode(public_access_block_document(block).clamped_view()),
@@ -198,7 +205,13 @@ pub async fn Client::put_public_access_block(
 pub async fn Client::delete_public_access_block(
   self : Client,
 ) -> Unit raise @error.OssError {
-  let response = request(self, "DELETE", "", query=[("publicAccessBlock", "")])
+  let response = request(
+    self,
+    "DELETE",
+    "",
+    query=[("publicAccessBlock", "")],
+    service_level=true,
+  )
   discard_body(response)
 }
 

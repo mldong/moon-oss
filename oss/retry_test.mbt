@@ -106,8 +106,10 @@ async test "503 翻脸一次后 200：重发一次、睡一次，每一发都带
   let data = client.get_object("demo", "k.txt")
   assert_eq(data.body.length(), 0)
   assert_eq(stub.sent.length(), 2)
-  assert_true(stub.sent[0] != "")
-  assert_true(stub.sent[1] != "")
+  assert_true(stub.sent[0].has_prefix("OSS4-HMAC-SHA256 Credential="))
+  assert_true(stub.sent[1].has_prefix("OSS4-HMAC-SHA256 Credential="))
+  assert_true(stub.sent[0].contains("Signature="))
+  assert_true(stub.sent[1].contains("Signature="))
   assert_eq(rec.naps.length(), 1)
   assert_eq(rec.naps[0], 0)
 }

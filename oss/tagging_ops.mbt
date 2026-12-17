@@ -9,6 +9,7 @@ pub async fn Client::put_object_tagging(
   key : String,
   tags : Array[ObjectTag],
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
   check_tags(tags)
   let document = tagging_document(tags)
   let response = request(
@@ -29,6 +30,7 @@ pub async fn Client::get_object_tagging(
   bucket : String,
   key : String,
 ) -> ObjectTagging raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "GET", bucket, key~, query=[("tagging", "")])
   let body = response_body_text(response.body, response.status)
   parse_object_tagging(body)
@@ -40,6 +42,7 @@ pub async fn Client::delete_object_tagging(
   bucket : String,
   key : String,
 ) -> Unit raise @error.OssError {
+  require_object_target(bucket, key)
   let response = request(self, "DELETE", bucket, key~, query=[("tagging", "")])
   discard_body(response)
 }

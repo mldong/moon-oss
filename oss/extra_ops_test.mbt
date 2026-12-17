@@ -301,3 +301,81 @@ async test "create_select_object_meta json 档用 JsonMetaRequest 并拒未知�
   }
   assert_true(rejected)
 }
+
+///|
+async test "empty object keys and buckets are rejected before any request" {
+  let (client, stub) = extra_stub_client()
+  let outcomes : Array[String] = []
+  outcomes.push(
+    try {
+      let _ = client.delete_object("demo", "")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.get_object("demo", "")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.put_object("demo", "", b"x")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.delete_object("", "key")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.get_bucket_acl("")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.list_objects("")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.presigned_get_url("demo", "")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  outcomes.push(
+    try {
+      let _ = client.post_object("", "k", b"x")
+      "no-error"
+    } catch {
+      err => err.text()
+    },
+  )
+  let mut bad = 0
+  for outcome in outcomes {
+    if outcome.has_prefix("oss bad-param:") {
+      bad += 1
+    }
+  }
+  assert_eq(bad, outcomes.length())
+  assert_eq(stub.verbs.length(), 0)
+}

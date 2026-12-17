@@ -9,6 +9,8 @@ pub async fn Client::append_object(
   position~ : Int64 = 0L,
   content_type~ : String = "",
 ) -> AppendResult raise @error.OssError {
+  require_object_target(bucket, key)
+  reject_crlf("content_type", content_type)
   if position < 0L {
     raise @error.BadParam("append position must be non-negative")
   }

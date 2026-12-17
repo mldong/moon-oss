@@ -52,8 +52,8 @@ pub fn Credentials::security_token(self : Credentials) -> String? {
 
 ///|
 /// POST Object 的 V1 表单签名：`Base64(HMAC-SHA1(secret, Base64(policy)))`。
-/// 这是官方 PostObject 文档现读的 V1 形状；V4 表单签名（`x-oss-signature-version` 那一族）
-/// 尚未落，调用方若要 V4 需等后续代次。
+/// 这是官方 PostObject 文档现读的 V1 形状；V4 表单签名见下方
+/// `post_policy_signature_v4`（`x-oss-signature-version: OSS4-HMAC-SHA256` 那一族）。
 pub fn Credentials::post_policy_signature(
   self : Credentials,
   policy_base64 : String,

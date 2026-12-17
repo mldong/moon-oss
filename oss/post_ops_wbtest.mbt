@@ -107,3 +107,24 @@ test "filename helpers strip path and unsafe characters" {
   assert_eq(sanitize_filename("a\"b\\c"), "a_b_c")
   assert_eq(sanitize_filename(""), "object")
 }
+
+///|
+test "post policy includes the sts security token condition" {
+  let document = post_policy_document(
+    bucket="b",
+    key="a.txt",
+    content_type="",
+    metadata=[],
+    acl="",
+    storage_class="",
+    success_action_status=204,
+    millis=0L,
+    signature_version="v4",
+    timestamp="20261022T120000Z",
+    credential="ak/20261022/cn-hangzhou/oss/aliyun_v4_request",
+    security_token="tok-1",
+  ) catch {
+    _ => abort("policy with token must build")
+  }
+  assert_true(document.contains("[\"eq\",\"$x-oss-security-token\",\"tok-1\"]"))
+}
