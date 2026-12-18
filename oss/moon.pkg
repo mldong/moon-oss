@@ -22,6 +22,7 @@ import {
   "moonbitlang/async",
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/ref",
   "mldong/moon-hutool/digest",
   "mldong/moon-oss/image",
 } for "test"

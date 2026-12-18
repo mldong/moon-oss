@@ -382,7 +382,7 @@ OSS 只收虚主机风格（`https://<桶>.oss-<区域>.aliyuncs.com/<键>`）�
 | 访问点清单（`?accessPoint`） | `list_access_points` | 已实现（空表真桶绿） |
 | 冗余转换清单（`?redundancyTransition`） | `list_bucket_data_redundancy_transition` | 已实现（空表真桶绿） |
 | 大文件"一条式"上传（自动切分片） | `put_bytes_auto`（超阈值自动切分片，失败回收，`progress~` 按片回调） | 已实现 |
-| 断点续传／传输管理器 | `put_bytes_resumable`、`TransferManager`（上传/分片下载/跨桶搬运均带阈值/进度回调） | 已实现 |
+| 断点续传／传输管理器 | `put_bytes_resumable`（含 `compute_md5~` 每片带 Content-MD5）、`TransferManager`（上传/分片下载/跨桶搬运均带阈值/进度回调） | 已实现 |
 | 请求层重试 | `RetryPolicy`＋`Client::with_retry`（指数退避＋封顶＋抖动；`POST` 与流式体永不重发；等待与随机源可注入；默认关闭） | 已实现 |
 | 图片处理（`x-oss-process`） | `image` 包构造器＋`get_object` / `presigned_get_url` 的 `process~` | 已实现 |
 | STS 临时凭据（`x-oss-security-token`） | `Credentials::with_security_token`（请求头、预签名查询串、PostObject 表单字段与 policy 条件） | 部分实现（缺 STS 凭据真桶） |

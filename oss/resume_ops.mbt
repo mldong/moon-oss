@@ -39,6 +39,7 @@ pub async fn Client::put_bytes_resumable(
   resume_upload_id~ : String = "",
   resume_offset~ : Int32 = 0,
   resume_parts~ : Array[(Int32, String)] = [],
+  compute_md5~ : Bool = false,
   progress~ : ((Int32, Int32) -> Unit)? = None,
 ) -> ResumeUpload raise @error.OssError {
   require_object_target(bucket, key)
@@ -116,6 +117,7 @@ pub async fn Client::put_bytes_resumable(
       upload_id,
       number,
       data[offset:end].to_owned(),
+      compute_md5~,
     ) catch {
       err =>
         return ResumeUpload::{

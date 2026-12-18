@@ -41,7 +41,9 @@ jobs:
       # 12-10 抬到 199：B2 两批与进阶读侧落地（0.23.0–0.25.0）；同日补 put_bucket_rtc 的离线件——它原本零测试。
       # 12-17 抬到 202：TransferManager 同实例并发、put_bytes_resumable 不改写调用方数组、STS 请求头带令牌三条回归。
       # 12-17 二轮抬到 209：空目标/续传状态校验、同 manager 闸串行与换键清状态、状态深拷贝、PostObject STS、compute_md5 分片、空 key/bucket 拦截。
-      EXPECTED_TESTS: "209"
+      # 12-18 抬到 216：重负载压测组 HEAVY-TM1/TM2/CLIENT1/RESUME1（16–32 路离线桩测）
+      # + 真桶并发 LSTRESS1–3（64 路往返、8 路分片、并发 stat/list）；put_bytes_resumable 补 compute_md5~。
+      EXPECTED_TESTS: "216"
     steps:
       - uses: actions/checkout@v5
 
