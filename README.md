@@ -124,7 +124,7 @@ async test "Client 的调用形状：坏参数在本地就被拒，请求不会�
 
 上面三段都是 `test`。要真发请求得把 `Client` 放进程序入口：`moon.pkg` 里加一行
 `pkgtype(kind: "executable")`（现成样本见 `examples/hello/moon.pkg`），入口写成 `async fn main`——
-照「装法」那份 import 块（不带 `moonbitlang/async` 那行）再加下面这段，就能编译；这里用的是示例凭据与 `demo-bucket`，真运行会去请求端点并因凭据无效报错，换成自己的凭据与桶名才会成功：
+照「装法」那份 import 块（不带 `moonbitlang/async` 那行）再加下面这段，就能编译；这里用的是示例凭据与 `demo-bucket`，真运行会去请求端点并以失败退出（典型是服务端 403 `AccessDenied` 桶寻址报错），换成自己的凭据与桶名才会成功：
 
 ```moonbit
 async fn main {
