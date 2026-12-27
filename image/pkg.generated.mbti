@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "mldong/moon-oss/image"
 
 import {
@@ -10,9 +10,7 @@ import {
 // Errors
 
 // Types and methods
-pub struct ImageProcess {
-  // private fields
-}
+type ImageProcess
 pub fn ImageProcess::auto_orient(Self, enable? : Bool) -> Self
 pub fn ImageProcess::crop(Self, w? : Int32?, h? : Int32?, x? : Int32?, y? : Int32?, gravity? : String) -> Self raise @error.OssError
 pub fn ImageProcess::format(Self, String) -> Self raise @error.OssError

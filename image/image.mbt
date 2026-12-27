@@ -19,8 +19,8 @@
 /// 位移参数（dx/dy）与智能裁剪（g_face/g_auto/ratio）。
 
 ///|
-pub struct ImageProcess {
-  priv parts : Array[String]
+struct ImageProcess {
+  parts : Array[String]
 }
 
 ///|
